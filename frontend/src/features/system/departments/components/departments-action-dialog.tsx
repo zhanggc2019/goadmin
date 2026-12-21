@@ -94,6 +94,12 @@ export function DepartmentsActionDialog({
                 <FormItem>
                   <FormLabel>上级部门</FormLabel>
                   <Select
+                    items={{
+                      __none__: '无（顶级部门）',
+                      ...Object.fromEntries(
+                        parentOptions.map((o) => [o.id, o.name])
+                      ),
+                    }}
                     onValueChange={(val) =>
                       field.onChange(val === '__none__' ? '' : val)
                     }
@@ -154,7 +160,11 @@ export function DepartmentsActionDialog({
                 render={({ field }) => (
                   <FormItem>
                     <FormLabel>状态</FormLabel>
-                    <Select onValueChange={field.onChange} value={field.value}>
+                    <Select
+                      items={{ active: '正常', inactive: '停用' }}
+                      onValueChange={field.onChange}
+                      value={field.value}
+                    >
                       <FormControl>
                         <SelectTrigger>
                           <SelectValue />

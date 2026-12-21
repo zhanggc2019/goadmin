@@ -27,6 +27,9 @@ type LoginLogController struct {
 //	@Param			email		query		string												false	"Filter by email"
 //	@Param			login_ip	query		string												false	"Filter by login IP"
 //	@Param			status		query		string												false	"Filter by status (success, failed)"
+//
+// @Param source query string false "Filter by provider (shadmin, github, google)"
+//
 //	@Param			browser		query		string												false	"Filter by browser"
 //	@Param			os			query		string												false	"Filter by operating system"
 //	@Param			start_time	query		string												false	"Start time (RFC3339 format, e.g., 2023-01-01T00:00:00Z)"
@@ -63,6 +66,7 @@ func (llc *LoginLogController) GetLoginLogs(c *gin.Context) {
 	filter.Email = c.Query("email")
 	filter.LoginIP = c.Query("login_ip")
 	filter.Status = c.Query("status")
+	filter.Source = c.Query("source")
 	filter.Browser = c.Query("browser")
 	filter.OS = c.Query("os")
 

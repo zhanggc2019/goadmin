@@ -1,7 +1,6 @@
-import { DotsHorizontalIcon } from '@radix-ui/react-icons'
 import { type Row } from '@tanstack/react-table'
 import { type User } from '@/types/user'
-import { Trash2, UserPen } from 'lucide-react'
+import { Ellipsis, Trash2, UserPen } from 'lucide-react'
 import { PERMISSIONS } from '@/constants/permissions'
 import { usePermission } from '@/hooks/usePermission'
 import { Button } from '@/components/ui/button'
@@ -36,15 +35,17 @@ export function DataTableRowActions({ row }: DataTableRowActionsProps) {
   return (
     <>
       <DropdownMenu modal={false}>
-        <DropdownMenuTrigger asChild>
-          <Button
-            variant='ghost'
-            className='data-[state=open]:bg-muted flex h-8 w-8 p-0'
-          >
-            <DotsHorizontalIcon className='h-4 w-4' />
-            <span className='sr-only'>打开菜单</span>
-          </Button>
-        </DropdownMenuTrigger>
+        <DropdownMenuTrigger
+          render={
+            <Button
+              variant='ghost'
+              className='data-popup-open:bg-muted flex h-8 w-8 p-0'
+            >
+              <Ellipsis className='h-4 w-4' />
+              <span className='sr-only'>打开菜单</span>
+            </Button>
+          }
+        />
         <DropdownMenuContent align='end' className='w-[160px]'>
           {canEdit && (
             <DropdownMenuItem

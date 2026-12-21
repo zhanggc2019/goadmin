@@ -13,7 +13,7 @@ English · [简体中文](./README.zh.md)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 [![License](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
-`Gin` · `Ent ORM` · `Casbin` · `Shadcn UI` · `TanStack Router` · `Tailwind CSS`
+`Gin` · `Ent ORM` · `Casbin` · `shadcn/ui` · `Base UI` · `TanStack Router` · `Tailwind CSS`
 
 </div>
 
@@ -24,7 +24,9 @@ English · [简体中文](./README.zh.md)
 - 🌗 **Light & Dark Themes** — Seamless theme switching with system preference detection
 - 📱 **Responsive Design** — Optimized for desktop, tablet, and mobile
 - 🔍 **Global Search** — Quick navigation across menus and resources
-- 📊 **Dashboard** — Data visualization with charts and statistics
+- 📊 **Dashboard** — Role-aware activity trends, shortcuts and recent logins
+- **Audit history** — [Operation logs, permissions and upgrade notes (Chinese)](docs/getting-started/activity.zh.md)
+- **MCP** — Six read-only tools through the [local CLI server](cli/README.md#mcp)
 - 🗂️ **Dynamic Menus** — Backend‑driven menu tree with permission‑aware rendering
 - ⚡ **Cacher** — Supports Redis or go-cache, flexible and optional
 - 🗄️ **Multi‑Database** — SQLite (default), PostgreSQL, MySQL out of the box
@@ -39,8 +41,8 @@ English · [简体中文](./README.zh.md)
 ### Run
 
 ```bash
-git clone https://github.com/ahaodev/shadmin.git
-cd shadmin
+git clone https://github.com/zhanggc2019/goadmin.git
+cd goadmin
 
 # Build the assets embedded in the backend.
 cd frontend

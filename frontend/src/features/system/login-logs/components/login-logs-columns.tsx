@@ -41,8 +41,12 @@ export const loginLogsColumns: ColumnDef<LoginLog>[] = [
       const status = row.getValue('status') as string
       return (
         <Badge
-          variant={status === 'success' ? 'default' : 'destructive'}
-          className='text-xs'
+          variant='outline'
+          className={
+            status === 'success'
+              ? 'border-transparent bg-emerald-500/10 text-emerald-700 dark:text-emerald-400'
+              : 'bg-destructive/10 text-destructive border-transparent'
+          }
         >
           {status === 'success' ? '成功' : '失败'}
         </Badge>

@@ -3,34 +3,31 @@ import { cn } from '@/lib/utils'
 import { useSearch } from '@/context/search-provider'
 import { Button } from './ui/button'
 
-type SearchProps = {
-  className?: string
-  type?: React.HTMLInputTypeAttribute
-  placeholder?: string
-}
-
 export function Search({
-  className = '',
-  placeholder = 'Search',
-}: SearchProps) {
+  className,
+  placeholder = '搜索页面',
+}: {
+  className?: string
+  placeholder?: string
+}) {
   const { setOpen } = useSearch()
+  const mac =
+    typeof navigator !== 'undefined' &&
+    /Mac|iPhone|iPad/.test(navigator.userAgent)
   return (
     <Button
-      variant='outline'
+      aria-label={placeholder}
+      variant='ghost'
       className={cn(
-        'bg-muted/25 group text-muted-foreground hover:bg-accent relative h-8 w-full flex-1 justify-start rounded-md text-sm font-normal shadow-none sm:w-40 sm:pe-12 md:flex-none lg:w-52 xl:w-64',
+        'text-muted-foreground sm:bg-workspace size-9 px-2 font-normal sm:me-2 sm:h-9 sm:w-52 sm:justify-start sm:border',
         className
       )}
       onClick={() => setOpen(true)}
     >
-      <SearchIcon
-        aria-hidden='true'
-        className='absolute start-1.5 top-1/2 -translate-y-1/2'
-        size={16}
-      />
-      <span className='ms-4'>{placeholder}</span>
-      <kbd className='bg-muted group-hover:bg-accent pointer-events-none absolute end-[0.3rem] top-[0.3rem] hidden h-5 items-center gap-1 rounded border px-1.5 font-mono text-[10px] font-medium opacity-100 select-none sm:flex'>
-        <span className='text-xs'>⌘</span>K
+      <SearchIcon />
+      <span className='hidden sm:inline'>{placeholder}</span>
+      <kbd className='bg-background ms-auto hidden rounded border px-1.5 font-sans text-[11px] sm:inline'>
+        {mac ? '⌘ K' : 'Ctrl K'}
       </kbd>
     </Button>
   )

@@ -57,7 +57,8 @@ export function LoginLogsTable({
     globalFilter: { enabled: false },
     columnFilters: [
       { columnId: 'email', searchKey: 'email', type: 'string' },
-      { columnId: 'status', searchKey: 'status', type: 'array' },
+      { columnId: 'status', searchKey: 'status', type: 'string' },
+      { columnId: 'source', searchKey: 'source', type: 'string' },
     ],
   })
 
@@ -107,14 +108,25 @@ export function LoginLogsTable({
           {
             columnId: 'status',
             title: '状态',
+            singleSelect: true,
             options: [
               { label: '成功', value: 'success' },
               { label: '失败', value: 'failed' },
             ],
           },
+          {
+            columnId: 'source',
+            title: '来源',
+            singleSelect: true,
+            options: [
+              { label: '本地', value: 'shadmin' },
+              { label: 'GitHub', value: 'github' },
+              { label: 'Google', value: 'google' },
+            ],
+          },
         ]}
       />
-      <div className='overflow-hidden rounded-md border'>
+      <div className='bg-card overflow-hidden rounded-xl border shadow-xs'>
         <Table>
           <TableHeader>
             {table.getHeaderGroups().map((headerGroup) => (
@@ -125,7 +137,7 @@ export function LoginLogsTable({
                       key={header.id}
                       colSpan={header.colSpan}
                       className={cn(
-                        'bg-background group-hover/row:bg-muted group-data-[state=selected]/row:bg-muted',
+                        'bg-muted group-hover/row:bg-muted group-data-[state=selected]/row:bg-muted',
                         header.column.columnDef.meta?.className ?? ''
                       )}
                     >

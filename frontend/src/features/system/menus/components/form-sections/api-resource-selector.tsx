@@ -1,18 +1,9 @@
 import { useState } from 'react'
 import type { ApiResource } from '@/types/api-resource'
-import { ChevronDown, Filter } from 'lucide-react'
-import { createPortal } from 'react-dom'
+import { ChevronDown, Filter, Check } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Checkbox } from '@/components/ui/checkbox'
-import {
-  CommandDialog,
-  CommandEmpty,
-  CommandGroup,
-  CommandInput,
-  CommandItem,
-  CommandList,
-} from '@/components/ui/command'
+import { CommandDialog } from '@/components/ui/command'
 import {
   DropdownMenu,
   DropdownMenuItem,
@@ -79,99 +70,95 @@ export function ApiResourceSelector({
         {isLoading ? '加载中...' : '选择'}
       </Button>
 
-      {typeof window !== 'undefined' &&
-        createPortal(
-          <CommandDialog open={open} onOpenChange={setOpen}>
-            <div className='p-4'>
-              <CommandInput placeholder='搜索API资源...' className='w-full' />
-            </div>
-            <div className='flex items-center justify-start p-3'>
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button
-                    type='button'
-                    variant='outline'
-                    size='sm'
-                    className='flex h-8 items-center space-x-1'
-                  >
-                    <Filter className='h-4 w-4' />
-                    <Badge
-                      className={`text-xs ${selectedMethod === 'ALL' ? 'bg-gray-100 text-gray-800' : METHOD_COLORS[selectedMethod as keyof typeof METHOD_COLORS]}`}
-                    >
-                      {selectedMethod === 'ALL' ? '全部' : selectedMethod}
-                    </Badge>
-                    <ChevronDown className='h-4 w-4' />
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align='start' className='w-[200px]'>
-                  <DropdownMenuItem
-                    onClick={() => setSelectedMethod('ALL')}
-                    className={selectedMethod === 'ALL' ? 'bg-accent' : ''}
-                  >
-                    <Badge className='bg-gray-100 text-xs text-gray-800'>
-                      全部
-                    </Badge>
-                  </DropdownMenuItem>
-                  {METHOD_OPTIONS.map((option) => (
-                    <DropdownMenuItem
-                      key={option.value}
-                      onClick={() => setSelectedMethod(option.value)}
-                      className={
-                        selectedMethod === option.value ? 'bg-accent' : ''
-                      }
-                    >
-                      <Badge
-                        className={`text-xs ${METHOD_COLORS[option.value as keyof typeof METHOD_COLORS]}`}
+      <CommandDialog
+        open={open}
+        onOpenChange={setOpen}
+        placeholder='搜索 API 资源'
+        groups={Object.entries(groupedApiResources).map(
+          ([heading, resources]) => ({
+            heading,
+            items: resources
+              .filter((r) => !r.is_public)
+              .map((resource) => {
+                const checked = checkIsResourceSelected(resource)
+                return {
+                  value: [resource.path, resource.method, heading].join(' '),
+                  label: (
+                    <>
+                      <span
+                        className={
+                          checked ? 'text-primary' : 'text-transparent'
+                        }
                       >
-                        {option.label}
+                        <Check />
+                      </span>
+                      <span className='min-w-0 break-all'>{resource.path}</span>
+                      <Badge
+                        className={
+                          METHOD_COLORS[
+                            resource.method as keyof typeof METHOD_COLORS
+                          ]
+                        }
+                      >
+                        {resource.method}
                       </Badge>
-                    </DropdownMenuItem>
-                  ))}
-                </DropdownMenuContent>
-              </DropdownMenu>
-            </div>
-            <CommandList>
-              <CommandEmpty>没有找到相关API资源</CommandEmpty>
-              {Object.entries(groupedApiResources).map(
-                ([module, moduleResources]) => (
-                  <CommandGroup key={module} heading={module}>
-                    {(moduleResources as ApiResource[])
-                      .filter((resource) => !resource.is_public)
-                      .map((resource) => (
-                        <CommandItem
-                          key={resource.id}
-                          value={`${resource.path} ${resource.method} ${module}`}
-                          className='flex cursor-pointer items-start space-x-2 p-3'
-                          onSelect={() => {}}
-                        >
-                          <Checkbox
-                            className='h-5 w-5'
-                            checked={checkIsResourceSelected(resource)}
-                            onCheckedChange={(checked) => {
-                              onResourceSelect(resource, !!checked)
-                            }}
-                          />
-                          <div className='flex-1 space-y-1'>
-                            <div className='flex items-center space-x-2'>
-                              <span className='text-sm font-medium'>
-                                {resource.path}
-                              </span>
-                              <Badge
-                                className={`text-xs ${METHOD_COLORS[resource.method as keyof typeof METHOD_COLORS] || 'bg-gray-100 text-gray-800'}`}
-                              >
-                                {resource.method}
-                              </Badge>
-                            </div>
-                          </div>
-                        </CommandItem>
-                      ))}
-                  </CommandGroup>
-                )
-              )}
-            </CommandList>
-          </CommandDialog>,
-          document.body
+                      <span className='sr-only'>
+                        {checked ? '已选择' : '未选择'}
+                      </span>
+                    </>
+                  ),
+                  onSelect: () => onResourceSelect(resource, !checked),
+                }
+              }),
+          })
         )}
+      >
+        <div className='flex items-center justify-start p-3'>
+          <DropdownMenu>
+            <DropdownMenuTrigger
+              render={
+                <Button
+                  type='button'
+                  variant='outline'
+                  size='sm'
+                  className='flex h-8 items-center space-x-1'
+                >
+                  <Filter className='h-4 w-4' />
+                  <Badge
+                    className={`text-xs ${selectedMethod === 'ALL' ? 'bg-gray-100 text-gray-800' : METHOD_COLORS[selectedMethod as keyof typeof METHOD_COLORS]}`}
+                  >
+                    {selectedMethod === 'ALL' ? '全部' : selectedMethod}
+                  </Badge>
+                  <ChevronDown className='h-4 w-4' />
+                </Button>
+              }
+            />
+            <DropdownMenuContent align='start' className='w-[200px]'>
+              <DropdownMenuItem
+                onClick={() => setSelectedMethod('ALL')}
+                className={selectedMethod === 'ALL' ? 'bg-accent' : ''}
+              >
+                <Badge className='bg-gray-100 text-xs text-gray-800'>
+                  全部
+                </Badge>
+              </DropdownMenuItem>
+              {METHOD_OPTIONS.map((option) => (
+                <DropdownMenuItem
+                  key={option.value}
+                  onClick={() => setSelectedMethod(option.value)}
+                  className={selectedMethod === option.value ? 'bg-accent' : ''}
+                >
+                  <Badge
+                    className={`text-xs ${METHOD_COLORS[option.value as keyof typeof METHOD_COLORS]}`}
+                  >
+                    {option.label}
+                  </Badge>
+                </DropdownMenuItem>
+              ))}
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
+      </CommandDialog>
     </>
   )
 }

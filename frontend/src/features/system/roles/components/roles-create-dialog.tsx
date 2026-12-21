@@ -226,6 +226,7 @@ export function RolesCreateDialog({
                     <FormItem>
                       <FormLabel>状态</FormLabel>
                       <Select
+                        items={{ active: '正常', inactive: '停用' }}
                         onValueChange={field.onChange}
                         value={field.value}
                       >

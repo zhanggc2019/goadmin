@@ -68,6 +68,10 @@ func (f *ControllerFactory) CreateLoginLogController() *controller.LoginLogContr
 	return &controller.LoginLogController{LoginLogUsecase: f.uc.LoginLog}
 }
 
+func (f *ControllerFactory) CreateActivityLogController() *controller.ActivityLogController {
+	return &controller.ActivityLogController{Usecase: f.uc.ActivityLog}
+}
+
 func (f *ControllerFactory) CreateHealthController() *controller.HealthController {
 	return &controller.HealthController{}
 }

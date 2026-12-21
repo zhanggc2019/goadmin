@@ -10,6 +10,7 @@ import (
 	"shadmin/ent/menu"
 	"shadmin/internal/constants"
 	"shadmin/repository"
+	"slices"
 	"strings"
 	"time"
 
@@ -58,6 +59,15 @@ func InitApiResources(app *Application) error {
 	restored, err := restoreMenuApiResourceAssociations(ctx, tx, associations)
 	if err != nil {
 		return err
+	}
+	// Install once when the new endpoints first enter the API inventory.
+	hasLogAPI := func(r *ent.ApiResource) bool { return r.ID == activityMenu.resources[0] }
+	if !slices.ContainsFunc(existingResources, hasLogAPI) && slices.ContainsFunc(discoveredResources, func(r *domain.ApiResource) bool {
+		return domain.GenerateApiResourceID(r.Method, r.Path) == activityMenu.resources[0]
+	}) {
+		if err := addActivityMenu(ctx, tx.Client()); err != nil {
+			return fmt.Errorf("install activity menu: %w", err)
+		}
 	}
 	if err := tx.Commit(); err != nil {
 		return fmt.Errorf("commit API resource rebuild: %w", err)

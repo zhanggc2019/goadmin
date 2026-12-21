@@ -21,20 +21,22 @@ export function DatePicker({
 }: DatePickerProps) {
   return (
     <Popover>
-      <PopoverTrigger asChild>
-        <Button
-          variant='outline'
-          data-empty={!selected}
-          className='data-[empty=true]:text-muted-foreground w-[240px] justify-start text-start font-normal'
-        >
-          {selected ? (
-            format(selected, 'MMM d, yyyy')
-          ) : (
-            <span>{placeholder}</span>
-          )}
-          <CalendarIcon className='ms-auto h-4 w-4 opacity-50' />
-        </Button>
-      </PopoverTrigger>
+      <PopoverTrigger
+        render={
+          <Button
+            variant='outline'
+            data-empty={!selected}
+            className='data-[empty=true]:text-muted-foreground w-[240px] justify-start text-start font-normal'
+          >
+            {selected ? (
+              format(selected, 'MMM d, yyyy')
+            ) : (
+              <span>{placeholder}</span>
+            )}
+            <CalendarIcon className='ms-auto h-4 w-4 opacity-50' />
+          </Button>
+        }
+      />
       <PopoverContent className='w-auto p-0'>
         <Calendar
           mode='single'

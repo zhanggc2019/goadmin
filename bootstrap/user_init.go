@@ -31,6 +31,8 @@ type seedMenu struct {
 	resources  []string
 }
 
+var activityMenu = seedMenu{key: "activity-log", parentKey: "system", name: "操作与审计", sequence: 8, typ: "menu", path: "/system/activity-logs", icon: "ShieldCheck", resources: []string{"GET:/api/v1/system/activity-logs", "GET:/api/v1/system/activity-logs/summary"}}
+
 var defaultMenus = []seedMenu{
 	{key: "dashboard", name: "仪表盘", typ: "menu", path: "/", icon: "Home"},
 	{key: "system", name: "系统管理", typ: "menu", path: "/", icon: "Settings"},
@@ -41,6 +43,35 @@ var defaultMenus = []seedMenu{
 	{key: "api-resource", parentKey: "system", name: "API资源", sequence: 5, typ: "menu", path: "/system/api-resources", icon: "Code2", resources: []string{"GET:/api/v1/system/api-resources"}},
 	{key: "login-log", parentKey: "system", name: "登录日志", sequence: 6, typ: "menu", path: "/system/login-logs", icon: "Layers3", resources: []string{"GET:/api/v1/system/login-logs"}},
 	{key: "dict", parentKey: "system", name: "字典管理", sequence: 7, typ: "menu", path: "/system/dict", icon: "BookMarked", resources: []string{"GET:/api/v1/system/dict/types", "GET:/api/v1/system/dict/items", "GET:/api/v1/system/dict/types/code/:code/items"}},
+	activityMenu,
+}
+
+// When upgrading a standard installation, add only the new menu to the
+// administrator. Leave custom hierarchies and existing role assignments alone.
+func addActivityMenu(ctx context.Context, client *ent.Client) error {
+	exists, err := client.Menu.Query().Where(menu.Path(activityMenu.path)).Exist(ctx)
+	if err != nil || exists {
+		return err
+	}
+	parent, err := client.Menu.Query().Where(menu.Path("/"), menu.Name("系统管理"), menu.Type("menu")).First(ctx)
+	if ent.IsNotFound(err) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	admin, err := client.Role.Query().Where(role.Name("admin"), role.IsSystem(true)).Only(ctx)
+	if ent.IsNotFound(err) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	created, err := createSeedMenu(ctx, client, activityMenu, parent.ID)
+	if err != nil {
+		return err
+	}
+	return admin.Update().AddMenus(created).Exec(ctx)
 }
 
 // viewerMenuKeys 限定 OAuth 用户可访问的只读菜单。

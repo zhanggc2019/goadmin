@@ -39,8 +39,10 @@ export function Users() {
       <Main className='flex flex-1 flex-col gap-4 sm:gap-6'>
         <div className='flex flex-wrap items-end justify-between gap-2'>
           <div>
-            <h2 className='text-2xl font-bold tracking-tight'>用户列表</h2>
-            <p className='text-muted-foreground'>在此管理您的用户及其角色。</p>
+            <h2 className='text-2xl font-semibold tracking-tight'>用户列表</h2>
+            <p className='text-muted-foreground mt-1 text-sm'>
+              在此管理您的用户及其角色。
+            </p>
           </div>
           <UsersPrimaryButtons />
         </div>

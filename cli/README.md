@@ -49,6 +49,7 @@ Override the config path entirely with `SHADMIN_CONFIG=/some/path.env`.
 ```text
 shadmin-cli
 ├── login            [--server URL]
+├── mcp
 ├── logout
 ├── whoami
 ├── users
@@ -81,6 +82,24 @@ shadmin-cli users list --page 1 --page-size 10
 shadmin-cli menus tree --pretty
 shadmin-cli api-resources list
 ```
+
+## MCP
+
+Build the CLI, set `SHADMIN_CONFIG` to an absolute path in a private directory, and use `shadmin-cli login --server http://localhost:55667` for device login. For remote servers, use HTTPS. Point your MCP client to the same file.
+
+```json
+{
+  "mcpServers": {
+    "shadmin": {
+      "command": "shadmin-cli",
+      "args": ["mcp"],
+      "env": { "SHADMIN_CONFIG": "/home/user/.config/shadmin/cli.env" }
+    }
+  }
+}
+```
+
+The stdio service exposes six read-only tools. Use `shadmin_whoami` to check the current identity. The other tools are `shadmin_list_users`, `shadmin_list_roles`, `shadmin_list_activity_logs`, `shadmin_activity_summary` and `shadmin_list_login_logs`. Paged tools accept `page` and `page_size` (default 10, maximum 50). The backend checks access on every request. Keep tokens out of MCP settings.
 
 ## Exit codes
 
@@ -141,4 +160,4 @@ later iterations:
 
 - Write commands (create / update / delete) gated by stricter audit.
 - Backend audit field distinguishing CLI vs frontend origin.
-- Optional MCP server packaging on top of the same client layer.
+- Additional typed read-only MCP tools for new modules.

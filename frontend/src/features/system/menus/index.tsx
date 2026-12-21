@@ -18,8 +18,8 @@ function MenusContent() {
       <Main>
         <div className='mb-2 flex flex-wrap items-center justify-between space-y-2'>
           <div>
-            <h2 className='text-2xl font-bold tracking-tight'>菜单管理</h2>
-            <p className='text-muted-foreground'>管理您的菜单</p>
+            <h2 className='text-2xl font-semibold tracking-tight'>菜单管理</h2>
+            <p className='text-muted-foreground mt-1 text-sm'>管理您的菜单</p>
           </div>
           <MenusPrimaryButtons />
         </div>

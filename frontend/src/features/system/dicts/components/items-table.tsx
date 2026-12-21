@@ -111,7 +111,7 @@ export function ItemsTable(_props: ItemsTableProps) {
 
   return (
     <div className='space-y-4'>
-      <div className='rounded-md border'>
+      <div className='bg-card rounded-xl border shadow-xs'>
         <Table>
           <TableHeader>
             <TableRow>
@@ -175,11 +175,13 @@ export function ItemsTable(_props: ItemsTableProps) {
                   </TableCell>
                   <TableCell>
                     <DropdownMenu>
-                      <DropdownMenuTrigger asChild>
-                        <Button variant='ghost' className='h-8 w-8 p-0'>
-                          <MoreHorizontal className='h-4 w-4' />
-                        </Button>
-                      </DropdownMenuTrigger>
+                      <DropdownMenuTrigger
+                        render={
+                          <Button variant='ghost' className='h-8 w-8 p-0'>
+                            <MoreHorizontal className='h-4 w-4' />
+                          </Button>
+                        }
+                      />
                       <DropdownMenuContent align='end'>
                         {canEdit && (
                           <>

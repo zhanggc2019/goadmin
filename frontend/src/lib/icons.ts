@@ -623,7 +623,7 @@ export const availableIconNames = Object.keys(availableIcons) as Array<
 >
 
 export function getIconByName(iconName: string): LucideIcon | undefined {
-  if (iconName in availableIcons) {
+  if (Object.prototype.hasOwnProperty.call(availableIcons, iconName)) {
     return availableIcons[iconName as keyof typeof availableIcons]
   }
   return undefined

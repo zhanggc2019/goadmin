@@ -22,11 +22,13 @@ export function PageHeader({ fixed, children }: PageHeaderProps) {
   return (
     <Header fixed={fixed}>
       {children}
-      <div className='ms-auto flex items-center space-x-4'>
+      <div className='ms-auto flex items-center gap-1 sm:gap-2'>
         <Search />
         <ThemeSwitch />
         <ConfigDrawer />
-        <ProfileDropdown />
+        <div className='md:hidden'>
+          <ProfileDropdown />
+        </div>
       </div>
     </Header>
   )

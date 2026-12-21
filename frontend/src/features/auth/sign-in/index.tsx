@@ -1,14 +1,6 @@
 import { useEffect } from 'react'
 import { useSearch } from '@tanstack/react-router'
 import { toast } from 'sonner'
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui/card'
 import { AuthLayout } from '../auth-layout'
 import { IdentityLoginButtons } from './components/identity-login-buttons'
 import { UserAuthForm } from './components/user-auth-form'
@@ -29,23 +21,16 @@ export function SignIn() {
 
   return (
     <AuthLayout>
-      <Card className='gap-4'>
-        <CardHeader>
-          <CardTitle className='text-lg tracking-tight'>登录</CardTitle>
-          <CardDescription>
-            输入您的用户名和密码 <br />
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
+      <div className='space-y-8'>
+        <div className='space-y-2'>
+          <h1 className='text-3xl font-semibold tracking-tight'>欢迎回来</h1>
+          <p className='text-muted-foreground text-sm'>登录 Shadmin 管理后台</p>
+        </div>
+        <div>
           <UserAuthForm redirectTo={redirect} />
           <IdentityLoginButtons />
-        </CardContent>
-        <CardFooter className='flex justify-center'>
-          <p className='text-muted-foreground px-8 text-center text-sm'>
-            登录后使用
-          </p>
-        </CardFooter>
-      </Card>
+        </div>
+      </div>
     </AuthLayout>
   )
 }

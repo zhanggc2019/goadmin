@@ -1,197 +1,165 @@
+import { useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
+import { Link } from '@tanstack/react-router'
+import { ArrowUpRight, Layers, RefreshCw } from 'lucide-react'
+import { useAuthStore } from '@/stores/auth-store'
+import { getIconByName } from '@/lib/icons'
+import { menuService } from '@/lib/menu-service'
+import { navigationLinks } from '@/lib/navigation'
+import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui/card'
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { Card } from '@/components/ui/card'
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Main } from '@/components/layout/main'
 import { PageHeader } from '@/components/layout/page-header'
-import { TopNav } from '@/components/layout/top-nav'
 import { Overview } from './components/overview'
-import { RecentSales } from './components/recent-sales'
+import { RecentActivity, RecentLogins } from './components/recent-events'
+
+function Shortcuts({
+  links,
+  compact,
+}: {
+  links: ReturnType<typeof navigationLinks>
+  compact: boolean
+}) {
+  return (
+    <Card className='gap-4 p-5 shadow-xs'>
+      <h2 className='font-semibold'>快捷入口</h2>
+      <div
+        className={cn(
+          'grid gap-2',
+          compact ? 'grid-cols-2' : 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-4'
+        )}
+      >
+        {links.map((link) => {
+          const Icon = getIconByName(link.icon ?? '') ?? Layers
+          const body = (
+            <>
+              <Icon className='text-primary size-5' strokeWidth={1.7} />
+              <span className='max-w-full truncate'>{link.title}</span>
+              {link.external && (
+                <ArrowUpRight className='absolute end-2 top-2 size-3' />
+              )}
+            </>
+          )
+          const style =
+            'relative flex min-w-0 flex-col items-center justify-center gap-2 rounded-lg bg-workspace py-3 px-1 text-[13px] hover:bg-secondary hover:text-primary transition-colors'
+          return link.external ? (
+            <a
+              key={link.url}
+              href={link.url}
+              target='_blank'
+              rel='noopener noreferrer'
+              className={style}
+            >
+              {body}
+            </a>
+          ) : (
+            <Link key={link.url} to={link.url} className={style}>
+              {body}
+            </Link>
+          )
+        })}
+      </div>
+    </Card>
+  )
+}
 
 export function Dashboard() {
+  const [period, setPeriod] = useState(7)
+  const client = useQueryClient()
+  const [refreshing, setRefreshing] = useState(false)
+  const name = useAuthStore((state) => state.auth.profile?.username)
+  const links = navigationLinks(menuService.getCachedMenuData() ?? []).filter(
+    (link) => link.url !== '/'
+  )
+  const activity = menuService.isPathAllowed('/system/activity-logs')
+  const login = menuService.isPathAllowed('/system/login-logs')
+  const shortcuts = links.filter(
+    (link) =>
+      !activity ||
+      !['/system/activity-logs', '/system/login-logs'].includes(link.url)
+  )
+  async function refresh() {
+    setRefreshing(true)
+    try {
+      await client.refetchQueries({
+        type: 'active',
+        predicate: (q) =>
+          ['activity-summary', 'activity-logs', 'login-logs'].includes(
+            String(q.queryKey[0])
+          ),
+      })
+    } finally {
+      setRefreshing(false)
+    }
+  }
   return (
     <>
-      <PageHeader>
-        <TopNav links={topNav} />
-      </PageHeader>
-
-      <Main>
-        <div className='mb-2 flex items-center justify-between space-y-2'>
-          <h1 className='text-2xl font-bold tracking-tight'>仪表板</h1>
-          <div className='flex items-center space-x-2'>
-            <Button>下载</Button>
+      <PageHeader fixed />
+      <Main className='space-y-5'>
+        <div className='flex flex-wrap items-center justify-between gap-3'>
+          <div>
+            <h1 className='text-2xl font-semibold tracking-tight'>
+              {activity ? '系统概览' : '工作台'}
+            </h1>
+            <p className='text-muted-foreground mt-1 text-sm'>
+              欢迎回来{name ? '，' + name : ''}
+            </p>
+          </div>
+          <div className='flex items-center gap-2'>
+            {activity && (
+              <Tabs value={period} onValueChange={(v) => setPeriod(Number(v))}>
+                <TabsList aria-label='统计周期' className='bg-card border'>
+                  <TabsTrigger
+                    value={7}
+                    className='data-active:bg-secondary data-active:text-primary'
+                  >
+                    近 7 天
+                  </TabsTrigger>
+                  <TabsTrigger
+                    value={30}
+                    className='data-active:bg-secondary data-active:text-primary'
+                  >
+                    近 30 天
+                  </TabsTrigger>
+                </TabsList>
+              </Tabs>
+            )}
+            {(activity || login) && (
+              <Button
+                variant='outline'
+                size='icon'
+                aria-label='刷新仪表盘'
+                disabled={refreshing}
+                onClick={refresh}
+              >
+                <RefreshCw className={refreshing ? 'animate-spin' : ''} />
+              </Button>
+            )}
           </div>
         </div>
-        <Tabs
-          orientation='vertical'
-          defaultValue='overview'
-          className='space-y-4'
+        <div className={cn('grid gap-5', activity && 'lg:grid-cols-3')}>
+          {activity && <Overview period={period} />}
+          {shortcuts.length > 0 && (
+            <Shortcuts links={shortcuts} compact={activity} />
+          )}
+        </div>
+        <div
+          className={cn('grid gap-5', activity && login && 'lg:grid-cols-2')}
         >
-          <div className='w-full overflow-x-auto pb-2'>
-            <TabsList>
-              <TabsTrigger value='overview'>概览</TabsTrigger>
-              <TabsTrigger value='analytics' disabled>
-                分析
-              </TabsTrigger>
-              <TabsTrigger value='reports' disabled>
-                报告
-              </TabsTrigger>
-            </TabsList>
-          </div>
-          <TabsContent value='overview' className='space-y-4'>
-            <div className='grid gap-4 sm:grid-cols-2 lg:grid-cols-4'>
-              <Card>
-                <CardHeader className='flex flex-row items-center justify-between space-y-0 pb-2'>
-                  <CardTitle className='text-sm font-medium'>总收入</CardTitle>
-                  <svg
-                    xmlns='http://www.w3.org/2000/svg'
-                    viewBox='0 0 24 24'
-                    fill='none'
-                    stroke='currentColor'
-                    strokeLinecap='round'
-                    strokeLinejoin='round'
-                    strokeWidth='2'
-                    className='text-muted-foreground h-4 w-4'
-                  >
-                    <path d='M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6' />
-                  </svg>
-                </CardHeader>
-                <CardContent>
-                  <div className='text-2xl font-bold'>$45,231.89</div>
-                  <p className='text-muted-foreground text-xs'>
-                    较上月增长 +20.1%
-                  </p>
-                </CardContent>
-              </Card>
-              <Card>
-                <CardHeader className='flex flex-row items-center justify-between space-y-0 pb-2'>
-                  <CardTitle className='text-sm font-medium'>订阅数</CardTitle>
-                  <svg
-                    xmlns='http://www.w3.org/2000/svg'
-                    viewBox='0 0 24 24'
-                    fill='none'
-                    stroke='currentColor'
-                    strokeLinecap='round'
-                    strokeLinejoin='round'
-                    strokeWidth='2'
-                    className='text-muted-foreground h-4 w-4'
-                  >
-                    <path d='M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2' />
-                    <circle cx='9' cy='7' r='4' />
-                    <path d='M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75' />
-                  </svg>
-                </CardHeader>
-                <CardContent>
-                  <div className='text-2xl font-bold'>+2350</div>
-                  <p className='text-muted-foreground text-xs'>
-                    较上月增长 +180.1%
-                  </p>
-                </CardContent>
-              </Card>
-              <Card>
-                <CardHeader className='flex flex-row items-center justify-between space-y-0 pb-2'>
-                  <CardTitle className='text-sm font-medium'>销售额</CardTitle>
-                  <svg
-                    xmlns='http://www.w3.org/2000/svg'
-                    viewBox='0 0 24 24'
-                    fill='none'
-                    stroke='currentColor'
-                    strokeLinecap='round'
-                    strokeLinejoin='round'
-                    strokeWidth='2'
-                    className='text-muted-foreground h-4 w-4'
-                  >
-                    <rect width='20' height='14' x='2' y='5' rx='2' />
-                    <path d='M2 10h20' />
-                  </svg>
-                </CardHeader>
-                <CardContent>
-                  <div className='text-2xl font-bold'>+12,234</div>
-                  <p className='text-muted-foreground text-xs'>
-                    较上月增长 +19%
-                  </p>
-                </CardContent>
-              </Card>
-              <Card>
-                <CardHeader className='flex flex-row items-center justify-between space-y-0 pb-2'>
-                  <CardTitle className='text-sm font-medium'>
-                    当前活跃
-                  </CardTitle>
-                  <svg
-                    xmlns='http://www.w3.org/2000/svg'
-                    viewBox='0 0 24 24'
-                    fill='none'
-                    stroke='currentColor'
-                    strokeLinecap='round'
-                    strokeLinejoin='round'
-                    strokeWidth='2'
-                    className='text-muted-foreground h-4 w-4'
-                  >
-                    <path d='M22 12h-4l-3 9L9 3l-3 9H2' />
-                  </svg>
-                </CardHeader>
-                <CardContent>
-                  <div className='text-2xl font-bold'>+573</div>
-                  <p className='text-muted-foreground text-xs'>
-                    较上小时增长 +201
-                  </p>
-                </CardContent>
-              </Card>
-            </div>
-            <div className='grid grid-cols-1 gap-4 lg:grid-cols-7'>
-              <Card className='col-span-1 lg:col-span-4'>
-                <CardHeader>
-                  <CardTitle>概览</CardTitle>
-                </CardHeader>
-                <CardContent className='ps-2'>
-                  <Overview />
-                </CardContent>
-              </Card>
-              <Card className='col-span-1 lg:col-span-3'>
-                <CardHeader>
-                  <CardTitle>最近销售</CardTitle>
-                  <CardDescription>本月您完成了 265 笔销售。</CardDescription>
-                </CardHeader>
-                <CardContent>
-                  <RecentSales />
-                </CardContent>
-              </Card>
-            </div>
-          </TabsContent>
-        </Tabs>
+          {activity && <RecentActivity />}
+          {login && <RecentLogins />}
+        </div>
+        {!links.length && !activity && !login && (
+          <Card className='items-start p-6 text-sm'>
+            <p>当前账号还没有可用菜单，请联系管理员分配角色。</p>
+            <Link to='/settings' className='text-primary'>
+              个人设置
+            </Link>
+          </Card>
+        )}
       </Main>
     </>
   )
 }
-
-const topNav = [
-  {
-    title: '概览',
-    href: 'dashboard/overview',
-    isActive: true,
-    disabled: false,
-  },
-  {
-    title: '客户',
-    href: 'dashboard/customers',
-    isActive: false,
-    disabled: true,
-  },
-  {
-    title: '产品',
-    href: 'dashboard/products',
-    isActive: false,
-    disabled: true,
-  },
-  {
-    title: '设置',
-    href: 'dashboard/settings',
-    isActive: false,
-    disabled: true,
-  },
-]

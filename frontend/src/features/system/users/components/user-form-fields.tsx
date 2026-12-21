@@ -138,7 +138,8 @@ export function UserFormFields({
             <FormLabel className='col-span-2 text-end'>密码</FormLabel>
             <FormControl>
               <PasswordInput
-                placeholder='例如：S3cur3P@ssw0rd'
+                autoComplete='new-password'
+                placeholder='请输入密码'
                 className='col-span-4'
                 {...field}
               />
@@ -157,7 +158,8 @@ export function UserFormFields({
             <FormControl>
               <PasswordInput
                 disabled={!isPasswordTouched}
-                placeholder='例如：S3cur3P@ssw0rd'
+                autoComplete='new-password'
+                placeholder='请输入密码'
                 className='col-span-4'
                 {...field}
               />
@@ -216,6 +218,12 @@ export function UserFormFields({
           <FormItem className='grid grid-cols-6 items-center space-y-0 gap-x-4 gap-y-1'>
             <FormLabel className='col-span-2 text-end'>部门</FormLabel>
             <Select
+              items={{
+                __none__: '无',
+                ...Object.fromEntries(
+                  departmentOptions.map((o) => [o.id, o.name])
+                ),
+              }}
               onValueChange={(val) =>
                 field.onChange(val === '__none__' ? '' : val)
               }

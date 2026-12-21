@@ -1,14 +1,10 @@
-import { useState } from 'react'
-import { Check, ChevronDown } from 'lucide-react'
-import { cn } from '@/lib/utils'
-import { Button } from '@/components/ui/button'
-import { Checkbox } from '@/components/ui/checkbox'
 import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu'
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
 
 type MultiSelectDropdownProps = {
   onValueChange?: (values: string[]) => void
@@ -17,6 +13,7 @@ type MultiSelectDropdownProps = {
   items: { label: string; value: string }[]
   disabled?: boolean
   className?: string
+  id?: string
 }
 
 export function MultiSelectDropdown({
@@ -25,67 +22,32 @@ export function MultiSelectDropdown({
   items,
   placeholder = '选择选项',
   disabled,
-  className = '',
+  ...props
 }: MultiSelectDropdownProps) {
-  const [open, setOpen] = useState(false)
-
-  const handleToggleItem = (itemValue: string) => {
-    const isSelected = value.includes(itemValue)
-    const newValue = isSelected
-      ? value.filter((v) => v !== itemValue)
-      : [...value, itemValue]
-    onValueChange?.(newValue)
-  }
-
-  const getDisplayValue = () => {
-    if (value.length === 0) return placeholder
-    const selectedLabels = value
-      .map((v) => items.find((item) => item.value === v)?.label || v)
-      .join(', ')
-    return selectedLabels
-  }
-
   return (
-    <DropdownMenu open={open} onOpenChange={setOpen} modal={false}>
-      <DropdownMenuTrigger asChild>
-        <Button
-          variant='outline'
-          role='combobox'
-          aria-expanded={open}
-          className={cn(
-            'w-full justify-between font-normal',
-            value.length === 0 && 'text-muted-foreground',
-            className
-          )}
-          disabled={disabled}
-        >
-          <span className='truncate'>{getDisplayValue()}</span>
-          <ChevronDown className='ml-2 h-4 w-4 shrink-0 opacity-50' />
-        </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent className='w-56' align='start'>
-        {items.map((item) => {
-          const isSelected = value.includes(item.value)
-          return (
-            <DropdownMenuItem
-              key={item.value}
-              className='flex cursor-pointer items-center space-x-2'
-              onSelect={(e) => {
-                e.preventDefault()
-                handleToggleItem(item.value)
-              }}
-            >
-              <Checkbox
-                checked={isSelected}
-                onCheckedChange={() => handleToggleItem(item.value)}
-                className='pointer-events-none'
-              />
-              <span className='flex-1'>{item.label}</span>
-              {isSelected && <Check className='text-primary h-4 w-4' />}
-            </DropdownMenuItem>
-          )
-        })}
-      </DropdownMenuContent>
-    </DropdownMenu>
+    <Select
+      multiple
+      items={items}
+      value={value}
+      onValueChange={onValueChange}
+      disabled={disabled}
+    >
+      <SelectTrigger {...props}>
+        <SelectValue placeholder={placeholder}>
+          {value.length
+            ? value
+                .map((v) => items.find((item) => item.value === v)?.label ?? v)
+                .join('、')
+            : placeholder}
+        </SelectValue>
+      </SelectTrigger>
+      <SelectContent>
+        {items.map((item) => (
+          <SelectItem key={item.value} value={item.value}>
+            {item.label}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
   )
 }

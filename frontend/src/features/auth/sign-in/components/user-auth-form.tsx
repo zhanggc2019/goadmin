@@ -181,7 +181,7 @@ export function UserAuthForm({
       <Form {...form}>
         <form
           onSubmit={(event) => void form.handleSubmit(onSubmit)(event)}
-          className={cn('grid gap-3', className)}
+          className={cn('grid gap-5', className)}
           {...props}
         >
           <FormField
@@ -191,7 +191,12 @@ export function UserAuthForm({
               <FormItem>
                 <FormLabel>用户名</FormLabel>
                 <FormControl>
-                  <Input placeholder='用户名或邮箱或手机号' {...field} />
+                  <Input
+                    className='h-11'
+                    autoComplete='username'
+                    placeholder='用户名、邮箱或手机号'
+                    {...field}
+                  />
                 </FormControl>
                 <FormMessage />
               </FormItem>
@@ -204,21 +209,26 @@ export function UserAuthForm({
               <FormItem className='relative'>
                 <FormLabel>密码</FormLabel>
                 <FormControl>
-                  <PasswordInput placeholder='密码' {...field} />
+                  <PasswordInput
+                    className='h-11'
+                    autoComplete='current-password'
+                    placeholder='请输入密码'
+                    {...field}
+                  />
                 </FormControl>
                 <FormMessage />
                 <Link
                   to='/forgot-password'
                   className='text-muted-foreground absolute end-0 -top-0.5 text-sm font-medium hover:opacity-75'
                 >
-                  忘记密码?
+                  忘记密码？
                 </Link>
               </FormItem>
             )}
           />
-          <Button className='mt-2' disabled={isLoading}>
+          <Button type='submit' className='mt-3 h-11' disabled={isLoading}>
             {isLoading ? <Loader2 className='animate-spin' /> : <LogIn />}
-            登入
+            登录
           </Button>
         </form>
       </Form>

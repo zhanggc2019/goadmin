@@ -17,10 +17,8 @@ export function LoginLogs() {
     page: search.page || 1,
     page_size: search.pageSize || 10,
     email: search.email || undefined,
-    status:
-      search.status && search.status.length > 0
-        ? (search.status[0] as 'success' | 'failed')
-        : undefined,
+    status: search.status,
+    source: search.source,
   }
 
   const { data: logsData, isLoading, error } = useLoginLogs(queryParams)
@@ -36,8 +34,10 @@ export function LoginLogs() {
       <Main className='flex flex-1 flex-col gap-4 sm:gap-6'>
         <div className='flex flex-wrap items-end justify-between gap-2'>
           <div>
-            <h2 className='text-2xl font-bold tracking-tight'>登录日志</h2>
-            <p className='text-muted-foreground'>查看和管理系统登录日志记录</p>
+            <h2 className='text-2xl font-semibold tracking-tight'>登录日志</h2>
+            <p className='text-muted-foreground mt-1 text-sm'>
+              查看登录时间、来源、设备和失败原因。
+            </p>
           </div>
           <LogsPrimaryButtons />
         </div>

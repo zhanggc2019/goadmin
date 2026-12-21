@@ -47,8 +47,12 @@ export function ApiResources() {
       <Main className='flex flex-1 flex-col gap-4 sm:gap-6'>
         <div className='flex flex-wrap items-end justify-between gap-2'>
           <div>
-            <h2 className='text-2xl font-bold tracking-tight'>API资源管理</h2>
-            <p className='text-muted-foreground'>管理API资源和权限绑定</p>
+            <h2 className='text-2xl font-semibold tracking-tight'>
+              API资源管理
+            </h2>
+            <p className='text-muted-foreground mt-1 text-sm'>
+              管理API资源和权限绑定
+            </p>
           </div>
         </div>
         {isLoading && !apiResourcesData ? (

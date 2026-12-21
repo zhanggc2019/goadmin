@@ -21,6 +21,7 @@ func NewProtectedRoutes(factory *ControllerFactory) *ProtectedRoutes {
 
 func (pr *ProtectedRoutes) Setup(router *gin.RouterGroup, app *bootstrap.Application) {
 	protectedRouter := router.Group("")
+	protectedRouter.Use(middleware.ActivityLog(app.Usecases.ActivityLog))
 	protectedRouter.Use(middleware.JwtAuthMiddleware(app.Tokens, app.TokenBlacklist))
 	protectedRouter.Use(middleware.UserStateMiddleware(app.UserStatusCache))
 
@@ -70,6 +71,9 @@ func (pr *ProtectedRoutes) setupSystemRoutes(router *gin.RouterGroup, app *boots
 	pr.setupMenuManagement(systemGroup)
 	pr.setupApiResourceManagement(systemGroup)
 	pr.setupLoginLogManagement(systemGroup)
+	activities := pr.factory.CreateActivityLogController()
+	systemGroup.GET("/activity-logs", activities.List)
+	systemGroup.GET("/activity-logs/summary", activities.Summary)
 	pr.setupDictionaryManagement(systemGroup)
 	pr.setupDepartmentManagement(systemGroup)
 }

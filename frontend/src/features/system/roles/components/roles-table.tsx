@@ -173,11 +173,13 @@ export function RolesTable(_props: RolesTableProps) {
 
           return (
             <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button variant='ghost' className='h-8 w-8 p-0'>
-                  <MoreHorizontal className='h-4 w-4' />
-                </Button>
-              </DropdownMenuTrigger>
+              <DropdownMenuTrigger
+                render={
+                  <Button variant='ghost' className='h-8 w-8 p-0'>
+                    <MoreHorizontal className='h-4 w-4' />
+                  </Button>
+                }
+              />
               <DropdownMenuContent align='end'>
                 {canEdit && (
                   <DropdownMenuItem onClick={() => handleEditClick(role)}>
@@ -247,7 +249,7 @@ export function RolesTable(_props: RolesTableProps) {
         </div>
       </div>
 
-      <div className='overflow-hidden rounded-md border'>
+      <div className='bg-card overflow-hidden rounded-xl border shadow-xs'>
         <Table>
           <TableHeader>
             {table.getHeaderGroups().map((headerGroup) => (
@@ -258,7 +260,7 @@ export function RolesTable(_props: RolesTableProps) {
                       key={header.id}
                       colSpan={header.colSpan}
                       className={cn(
-                        'bg-background group-hover/row:bg-muted group-data-[state=selected]/row:bg-muted',
+                        'bg-muted group-hover/row:bg-muted group-data-[state=selected]/row:bg-muted',
                         header.column.columnDef.meta?.className ?? ''
                       )}
                     >

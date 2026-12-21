@@ -32,7 +32,16 @@ export function SidebarNav({ className, items, ...props }: SidebarNavProps) {
   return (
     <>
       <div className='p-1 md:hidden'>
-        <Select value={val} onValueChange={handleSelect}>
+        <Select
+          items={items.map(({ href, title }) => ({
+            value: href,
+            label: title,
+          }))}
+          value={val}
+          onValueChange={(v) => {
+            if (v) handleSelect(v)
+          }}
+        >
           <SelectTrigger className='h-12 sm:w-48'>
             <SelectValue placeholder='Theme' />
           </SelectTrigger>
@@ -51,7 +60,6 @@ export function SidebarNav({ className, items, ...props }: SidebarNavProps) {
 
       <ScrollArea
         orientation='horizontal'
-        type='always'
         className='bg-background hidden w-full min-w-40 px-1 py-2 md:block'
       >
         <nav

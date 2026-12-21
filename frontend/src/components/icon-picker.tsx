@@ -56,25 +56,27 @@ export function IconPicker({
   return (
     <div className={cn('relative', className)}>
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogTrigger asChild>
-          <Button
-            variant='outline'
-            role='combobox'
-            className='h-10 w-full justify-between'
-          >
-            <div className='flex items-center space-x-2'>
-              {SelectedIcon ? (
-                <>
-                  <SelectedIcon className='h-4 w-4' />
-                  <span>{value}</span>
-                </>
-              ) : (
-                <span className='text-muted-foreground'>{placeholder}</span>
-              )}
-            </div>
-            <Search className='ml-2 h-4 w-4 shrink-0 opacity-50' />
-          </Button>
-        </DialogTrigger>
+        <DialogTrigger
+          render={
+            <Button
+              variant='outline'
+              role='combobox'
+              className='h-10 w-full justify-between'
+            >
+              <div className='flex items-center space-x-2'>
+                {SelectedIcon ? (
+                  <>
+                    <SelectedIcon className='h-4 w-4' />
+                    <span>{value}</span>
+                  </>
+                ) : (
+                  <span className='text-muted-foreground'>{placeholder}</span>
+                )}
+              </div>
+              <Search className='ml-2 h-4 w-4 shrink-0 opacity-50' />
+            </Button>
+          }
+        />
 
         <DialogContent className='flex h-[650px] flex-col sm:max-w-[700px]'>
           <DialogHeader className='flex-shrink-0'>

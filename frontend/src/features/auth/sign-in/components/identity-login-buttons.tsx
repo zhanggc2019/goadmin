@@ -49,7 +49,9 @@ export function IdentityLoginButtons() {
     <div className='mt-4 space-y-3'>
       <div className='flex items-center gap-3'>
         <div className='bg-border h-px flex-1' />
-        <span className='text-muted-foreground text-sm'>OR</span>
+        <span className='text-muted-foreground text-sm'>
+          或使用以下方式登录
+        </span>
         <div className='bg-border h-px flex-1' />
       </div>
       <div className='flex flex-wrap justify-center gap-2'>
@@ -59,19 +61,20 @@ export function IdentityLoginButtons() {
             type='button'
             variant='outline'
             className='flex min-w-35 flex-1 justify-center gap-2'
-            asChild
-          >
-            <a
-              href={getIdentityLoginHref(provider)}
-              className='flex w-full items-center justify-center gap-2'
-              aria-label={`Continue with ${providerLabel(provider)}`}
-            >
-              <span className='flex items-center gap-2'>
-                {providerIcon(provider)}
-                <span>{providerLabel(provider)}</span>
-              </span>
-            </a>
-          </Button>
+            nativeButton={false}
+            render={
+              <a
+                href={getIdentityLoginHref(provider)}
+                className='flex w-full items-center justify-center gap-2'
+                aria-label={`Continue with ${providerLabel(provider)}`}
+              >
+                <span className='flex items-center gap-2'>
+                  {providerIcon(provider)}
+                  <span>{providerLabel(provider)}</span>
+                </span>
+              </a>
+            }
+          />
         ))}
       </div>
     </div>

@@ -9,6 +9,7 @@ import {
   DropdownMenuContent,
   DropdownMenuGroup,
   DropdownMenuItem,
+  DropdownMenuLinkItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuShortcut,
@@ -29,24 +30,26 @@ export function ProfileDropdown() {
   return (
     <>
       <DropdownMenu modal={false}>
-        <DropdownMenuTrigger asChild>
-          <Button variant='ghost' className='relative h-8 w-8 rounded-full'>
-            <Avatar className='h-8 w-8'>
-              <AvatarImage
-                src={profile?.avatar || undefined}
-                alt={`@${profile?.username}`}
-              />
-              <AvatarFallback>
-                {profile?.username?.substring(0, 2).toUpperCase() || 'U'}
-              </AvatarFallback>
-            </Avatar>
-          </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent className='w-56' align='end' forceMount>
+        <DropdownMenuTrigger
+          render={
+            <Button variant='ghost' className='relative h-8 w-8 rounded-full'>
+              <Avatar className='h-8 w-8'>
+                <AvatarImage
+                  src={profile?.avatar || undefined}
+                  alt={`@${profile?.username}`}
+                />
+                <AvatarFallback>
+                  {profile?.username?.substring(0, 2).toUpperCase() || 'U'}
+                </AvatarFallback>
+              </Avatar>
+            </Button>
+          }
+        />
+        <DropdownMenuContent className='w-56' align='end'>
           <DropdownMenuLabel className='font-normal'>
             <div className='flex flex-col gap-1.5'>
               <p className='text-sm leading-none font-medium'>
-                {profile?.username || 'Loading...'}
+                {profile?.username || '加载中…'}
               </p>
               <p className='text-muted-foreground text-xs leading-none'>
                 {profile?.email || ''}
@@ -55,12 +58,14 @@ export function ProfileDropdown() {
           </DropdownMenuLabel>
           <DropdownMenuSeparator />
           <DropdownMenuGroup>
-            <DropdownMenuItem asChild>
-              <Link to='/settings'>
-                设置
-                <DropdownMenuShortcut>⌘S</DropdownMenuShortcut>
-              </Link>
-            </DropdownMenuItem>
+            <DropdownMenuLinkItem
+              render={
+                <Link to='/settings'>
+                  设置
+                  <DropdownMenuShortcut>⌘S</DropdownMenuShortcut>
+                </Link>
+              }
+            />
           </DropdownMenuGroup>
           <DropdownMenuSeparator />
           <DropdownMenuItem onClick={() => setOpen(true)}>

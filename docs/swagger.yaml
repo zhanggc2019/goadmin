@@ -15,6 +15,61 @@ definitions:
     - token
     - username
     type: object
+  domain.ActivityDay:
+    properties:
+      audited:
+        type: integer
+      day:
+        type: string
+      denied:
+        type: integer
+      failed:
+        type: integer
+      total:
+        type: integer
+    type: object
+  domain.ActivityLog:
+    properties:
+      actor_id:
+        type: string
+      actor_name:
+        type: string
+      audit:
+        type: boolean
+      duration_ms:
+        type: integer
+      id:
+        type: string
+      ip:
+        type: string
+      method:
+        type: string
+      occurred_at:
+        type: string
+      route:
+        type: string
+      source:
+        type: string
+      status:
+        type: integer
+      target_id:
+        type: string
+    type: object
+  domain.ActivityLogPagedResult:
+    properties:
+      list:
+        items:
+          $ref: '#/definitions/domain.ActivityLog'
+        type: array
+      page:
+        type: integer
+      page_size:
+        type: integer
+      total:
+        type: integer
+      total_pages:
+        type: integer
+    type: object
   domain.ApiResource:
     properties:
       created_at:
@@ -1626,6 +1681,83 @@ paths:
       summary: Get user accessible resources
       tags:
       - Resources
+  /system/activity-logs:
+    get:
+      parameters:
+      - description: Page
+        in: query
+        name: page
+        type: integer
+      - description: Page size (1–100)
+        in: query
+        name: page_size
+        type: integer
+      - description: Actor, ID, IP or route
+        in: query
+        name: keyword
+        type: string
+      - description: HTTP method
+        in: query
+        name: method
+        type: string
+      - description: Filter by audit flag
+        in: query
+        name: audit
+        type: boolean
+      - description: Result
+        enum:
+        - success
+        - failed
+        - denied
+        in: query
+        name: result
+        type: string
+      - description: Inclusive start (RFC3339)
+        in: query
+        name: start_time
+        type: string
+      - description: Exclusive end (RFC3339)
+        in: query
+        name: end_time
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/domain.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/domain.ActivityLogPagedResult'
+              type: object
+      security:
+      - BearerAuth: []
+      summary: List operation and audit events
+      tags:
+      - Activity Logs
+  /system/activity-logs/summary:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/domain.Response'
+            - properties:
+                data:
+                  items:
+                    $ref: '#/definitions/domain.ActivityDay'
+                  type: array
+              type: object
+      security:
+      - BearerAuth: []
+      summary: Daily operation counts for the last 30 UTC days
+      tags:
+      - Activity Logs
   /system/department:
     get:
       consumes:
@@ -2347,6 +2479,10 @@ paths:
       - description: Filter by status (success, failed)
         in: query
         name: status
+        type: string
+      - description: Filter by provider (shadmin, github, google)
+        in: query
+        name: source
         type: string
       - description: Filter by browser
         in: query

@@ -23,6 +23,7 @@ type Response struct {
 
 type Client struct {
 	BaseURL    string
+	UserAgent  string
 	HTTP       *http.Client
 	cfg        *config.Config
 	persistCfg bool
@@ -35,6 +36,7 @@ func New(cfg *config.Config) (*Client, error) {
 	base := strings.TrimRight(cfg.ServerURL, "/")
 	return &Client{
 		BaseURL:    base,
+		UserAgent:  "shadmin-cli",
 		HTTP:       &http.Client{Timeout: 30 * time.Second},
 		cfg:        cfg,
 		persistCfg: true,
@@ -44,9 +46,10 @@ func New(cfg *config.Config) (*Client, error) {
 // NewUnauth 用于 login 等未认证场景
 func NewUnauth(serverURL string) *Client {
 	return &Client{
-		BaseURL: strings.TrimRight(serverURL, "/"),
-		HTTP:    &http.Client{Timeout: 30 * time.Second},
-		cfg:     &config.Config{ServerURL: serverURL},
+		BaseURL:   strings.TrimRight(serverURL, "/"),
+		UserAgent: "shadmin-cli",
+		HTTP:      &http.Client{Timeout: 30 * time.Second},
+		cfg:       &config.Config{ServerURL: serverURL},
 	}
 }
 
@@ -82,7 +85,7 @@ func (c *Client) doWithRetry(ctx context.Context, method, path string, query url
 		req.Header.Set("Content-Type", "application/json")
 	}
 	req.Header.Set("Accept", "application/json")
-	req.Header.Set("User-Agent", "shadmin-cli")
+	req.Header.Set("User-Agent", c.UserAgent)
 	if c.cfg != nil && c.cfg.AccessToken != "" {
 		req.Header.Set("Authorization", "Bearer "+c.cfg.AccessToken)
 	}
@@ -93,6 +96,9 @@ func (c *Client) doWithRetry(ctx context.Context, method, path string, query url
 	}
 	defer resp.Body.Close()
 
+	if resp.StatusCode >= 300 && resp.StatusCode < 400 {
+		return clierr.New(clierr.ExitServerError, "unexpected redirect")
+	}
 	raw, err := io.ReadAll(resp.Body)
 	if err != nil {
 		return clierr.Wrap(clierr.ExitNetwork, err, "read response")
@@ -101,6 +107,9 @@ func (c *Client) doWithRetry(ctx context.Context, method, path string, query url
 	if resp.StatusCode == http.StatusUnauthorized && allowRefresh && c.cfg != nil && c.cfg.RefreshToken != "" {
 		if err := c.refresh(ctx); err == nil {
 			return c.doWithRetry(ctx, method, path, query, body, out, false)
+		} else if clierr.ExitCode(err) != clierr.ExitUnauth {
+			// A canceled MCP call or a transient outage must not log out the CLI.
+			return err
 		}
 		c.cfg.AccessToken = ""
 		c.cfg.RefreshToken = ""
@@ -157,8 +166,11 @@ func (c *Client) refresh(ctx context.Context) error {
 		return err
 	}
 	defer resp.Body.Close()
+	if resp.StatusCode == http.StatusUnauthorized || resp.StatusCode == http.StatusForbidden {
+		return clierr.New(clierr.ExitUnauth, "session expired")
+	}
 	if resp.StatusCode != http.StatusOK {
-		return fmt.Errorf("refresh status %d", resp.StatusCode)
+		return clierr.New(clierr.ExitServerError, "refresh unavailable")
 	}
 	raw, _ := io.ReadAll(resp.Body)
 	var env Response

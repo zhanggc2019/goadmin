@@ -118,7 +118,7 @@ export function UsersTable({
           },
         ]}
       />
-      <div className='overflow-hidden rounded-md border'>
+      <div className='bg-card overflow-hidden rounded-xl border shadow-xs'>
         <Table>
           <TableHeader>
             {table.getHeaderGroups().map((headerGroup) => (
@@ -129,7 +129,7 @@ export function UsersTable({
                       key={header.id}
                       colSpan={header.colSpan}
                       className={cn(
-                        'bg-background group-hover/row:bg-muted group-data-[state=selected]/row:bg-muted',
+                        'bg-muted group-hover/row:bg-muted group-data-[state=selected]/row:bg-muted',
                         header.column.columnDef.meta?.className ?? ''
                       )}
                     >

@@ -1,96 +1,35 @@
 package middleware
 
 import (
-	"net/http"
+	"bytes"
+	"io"
+	"log/slog"
 	"net/http/httptest"
-	"os"
 	"strings"
 	"testing"
 
 	"github.com/gin-gonic/gin"
 )
 
-func captureStdout(t *testing.T, fn func()) string {
-	t.Helper()
-
-	file, err := os.CreateTemp(t.TempDir(), "stdout")
-	if err != nil {
-		t.Fatalf("CreateTemp: %v", err)
-	}
-	defer file.Close()
-
-	original := os.Stdout
-	os.Stdout = file
-	defer func() { os.Stdout = original }()
-
-	fn()
-
-	out, err := os.ReadFile(file.Name())
-	if err != nil {
-		t.Fatalf("ReadFile: %v", err)
-	}
-	return string(out)
-}
-
-func newLogEngine() *gin.Engine {
-	gin.SetMode(gin.TestMode)
-
+func TestLogMiddlewareKeepsSecretsOutOfConsole(t *testing.T) {
+	var out bytes.Buffer
+	original := slog.Default()
+	defer slog.SetDefault(original)
+	slog.SetDefault(slog.New(slog.NewTextHandler(&out, nil)))
 	engine := gin.New()
 	engine.Use(LogMiddleware())
-	return engine
-}
-
-func TestLogMiddleware_LogsFullBodyWithoutTruncation(t *testing.T) {
-	// 超过历史截断阈值（1000 / 10000 字节）。
-	blob := strings.Repeat("a", 30*1024)
-	payload := `{"identifier":"admin","blob":"` + blob + `"}`
-
-	var received []byte
-	engine := newLogEngine()
-	engine.POST("/auth/login", func(c *gin.Context) {
-		received, _ = c.GetRawData()
-		c.JSON(http.StatusOK, gin.H{"code": 0, "data": gin.H{"blob": blob}})
+	engine.POST("/auth/:id", func(c *gin.Context) {
+		body, err := io.ReadAll(c.Request.Body)
+		if err != nil || string(body) != "secret-body" {
+			t.Fatal("request body changed")
+		}
+		c.String(200, "secret-response")
 	})
-
-	req := httptest.NewRequest(http.MethodPost, "/auth/login", strings.NewReader(payload))
-	req.Header.Set("Content-Type", "application/json")
-
-	log := captureStdout(t, func() {
-		engine.ServeHTTP(httptest.NewRecorder(), req)
-	})
-
-	if string(received) != payload {
-		t.Fatalf("handler 收到的请求体长度 = %d, 期望 %d 字节原样", len(received), len(payload))
-	}
-	if !strings.Contains(log, payload) {
-		t.Fatalf("日志未包含完整请求体（日志长度 %d）", len(log))
-	}
-	if !strings.Contains(log, blob) {
-		t.Fatalf("日志未包含完整响应体（日志长度 %d）", len(log))
-	}
-	if strings.Contains(log, "truncated") {
-		t.Fatalf("日志不应出现截断标记:\n%s", log)
-	}
-}
-
-// Gin 的 WriteString 不经过 Write。
-func TestLogMiddleware_CapturesWriteString(t *testing.T) {
-	engine := newLogEngine()
-	engine.GET("/plain", func(c *gin.Context) {
-		c.String(http.StatusOK, "plain body")
-	})
-
-	req := httptest.NewRequest(http.MethodGet, "/plain", nil)
-	recorder := httptest.NewRecorder()
-
-	log := captureStdout(t, func() {
-		engine.ServeHTTP(recorder, req)
-	})
-
-	if recorder.Body.String() != "plain body" {
-		t.Fatalf("响应体 = %q, 期望 %q", recorder.Body.String(), "plain body")
-	}
-	if !strings.Contains(log, "plain body") {
-		t.Fatalf("WriteString 响应未被记录:\n%s", log)
+	req := httptest.NewRequest("POST", "/auth/secret-id?code=secret-query", strings.NewReader("secret-body"))
+	req.Header.Set("Authorization", "Bearer secret-token")
+	w := httptest.NewRecorder()
+	engine.ServeHTTP(w, req)
+	if w.Body.String() != "secret-response" || !strings.Contains(out.String(), "/auth/:id") || strings.Contains(out.String(), "secret") {
+		t.Fatalf("unsafe or missing log: %s", out.String())
 	}
 }

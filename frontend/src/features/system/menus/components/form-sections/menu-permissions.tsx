@@ -4,14 +4,7 @@ import { CheckIcon, ChevronsUpDownIcon } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { PERMISSIONS } from '@/constants/permissions'
 import { Button } from '@/components/ui/button'
-import {
-  Command,
-  CommandEmpty,
-  CommandGroup,
-  CommandInput,
-  CommandItem,
-  CommandList,
-} from '@/components/ui/command'
+import { Command } from '@/components/ui/command'
 import {
   FormControl,
   FormField,
@@ -67,68 +60,58 @@ export function MenuPermissions({ form, selectedType }: MenuPermissionsProps) {
             <FormItem className='flex flex-col'>
               <FormLabel>权限标识</FormLabel>
               <Popover open={open} onOpenChange={setOpen}>
-                <PopoverTrigger asChild>
-                  <FormControl>
-                    <Button
-                      variant='outline'
-                      role='combobox'
-                      aria-expanded={open}
-                      className={cn(
-                        'w-full justify-between',
-                        !field.value && 'text-muted-foreground',
-                        !isValidPermission &&
-                          'border-red-500 focus-visible:ring-red-500'
-                      )}
-                    >
-                      {field.value || '选择权限标识...'}
-                      <ChevronsUpDownIcon className='ml-2 h-4 w-4 shrink-0 opacity-50' />
-                    </Button>
-                  </FormControl>
-                </PopoverTrigger>
-                <PopoverContent className='w-full p-0' align='start'>
-                  <Command>
-                    <CommandInput
-                      placeholder='搜索权限标识...'
-                      value={field.value}
-                      onValueChange={(value) => {
-                        field.onChange(value)
-                        if (allPermissions.includes(value)) {
-                          setOpen(false)
-                        }
-                      }}
-                    />
-                    <CommandList>
-                      <CommandEmpty>未找到权限标识</CommandEmpty>
-                      <CommandGroup>
-                        {allPermissions
-                          .filter((permission) =>
-                            permission
-                              .toLowerCase()
-                              .includes((field.value || '').toLowerCase())
-                          )
-                          .map((permission) => (
-                            <CommandItem
-                              key={permission}
-                              value={permission}
-                              onSelect={(value) => {
-                                field.onChange(value)
-                                setOpen(false)
-                              }}
-                            >
+                <PopoverTrigger
+                  render={
+                    <FormControl>
+                      <Button
+                        variant='outline'
+                        role='combobox'
+                        aria-expanded={open}
+                        className={cn(
+                          'w-full justify-between',
+                          !field.value && 'text-muted-foreground',
+                          !isValidPermission &&
+                            'border-red-500 focus-visible:ring-red-500'
+                        )}
+                      >
+                        {field.value || '选择权限标识...'}
+                        <ChevronsUpDownIcon className='ml-2 h-4 w-4 shrink-0 opacity-50' />
+                      </Button>
+                    </FormControl>
+                  }
+                />
+                <PopoverContent
+                  className='w-(--anchor-width) p-0'
+                  align='start'
+                >
+                  <Command
+                    placeholder='搜索或输入权限标识'
+                    value={field.value || ''}
+                    onValueChange={field.onChange}
+                    groups={[
+                      {
+                        items: allPermissions.map((permission) => ({
+                          value: permission,
+                          label: (
+                            <>
                               <CheckIcon
-                                className={cn(
-                                  'mr-2 h-4 w-4',
+                                className={
                                   field.value === permission
                                     ? 'opacity-100'
                                     : 'opacity-0'
-                                )}
+                                }
                               />
                               {permission}
-                            </CommandItem>
-                          ))}
-                      </CommandGroup>
-                    </CommandList>
-                  </Command>
+                            </>
+                          ),
+                          onSelect: () => {
+                            field.onChange(permission)
+                            setOpen(false)
+                          },
+                        })),
+                      },
+                    ]}
+                  />
                 </PopoverContent>
               </Popover>
               {!isValidPermission && field.value && (

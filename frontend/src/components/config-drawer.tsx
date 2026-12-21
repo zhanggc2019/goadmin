@@ -1,5 +1,6 @@
 import { type SVGProps } from 'react'
-import { Root as Radio, Item } from '@radix-ui/react-radio-group'
+import { Radio as RadioButton } from '@base-ui/react/radio'
+import { RadioGroup as Radio } from '@base-ui/react/radio-group'
 import { CircleCheck, RotateCcw, Palette } from 'lucide-react'
 import { IconLayoutCompact } from '@/assets/custom/icon-layout-compact'
 import { IconLayoutDefault } from '@/assets/custom/icon-layout-default'
@@ -38,22 +39,24 @@ export function ConfigDrawer() {
 
   return (
     <Sheet>
-      <SheetTrigger asChild>
-        <Button
-          size='icon'
-          variant='ghost'
-          aria-label='Open theme settings'
-          aria-describedby='config-drawer-description'
-          className='rounded-full'
-        >
-          <Palette aria-hidden='true' />
-        </Button>
-      </SheetTrigger>
+      <SheetTrigger
+        render={
+          <Button
+            size='icon'
+            variant='ghost'
+            aria-label='外观与布局'
+            aria-describedby='config-drawer-description'
+            className='text-muted-foreground'
+          >
+            <Palette aria-hidden='true' />
+          </Button>
+        }
+      />
       <SheetContent className='flex flex-col'>
         <SheetHeader className='pb-0 text-start'>
-          <SheetTitle>主题设定</SheetTitle>
+          <SheetTitle>外观与布局</SheetTitle>
           <SheetDescription id='config-drawer-description'>
-            调整外观和布局以适应您的偏好。
+            选择主题、侧栏样式和导航布局。
           </SheetDescription>
         </SheetHeader>
         <div className='space-y-6 overflow-y-auto px-4'>
@@ -63,11 +66,11 @@ export function ConfigDrawer() {
         </div>
         <SheetFooter className='gap-2'>
           <Button
-            variant='destructive'
+            variant='outline'
             onClick={handleReset}
-            aria-label='Reset all settings to default values'
+            aria-label='恢复默认设置'
           >
-            重置
+            恢复默认设置
           </Button>
         </SheetFooter>
       </SheetContent>
@@ -99,6 +102,7 @@ function SectionTitle({
           size='icon'
           variant='secondary'
           className='size-4 rounded-full'
+          aria-label={'重置' + title}
           onClick={onReset}
         >
           <RotateCcw className='size-3' />
@@ -120,26 +124,28 @@ function RadioGroupItem({
   isTheme?: boolean
 }) {
   return (
-    <Item
+    <RadioButton.Root
+      nativeButton
+      render={<button type='button' />}
       value={item.value}
       className={cn('group outline-none', 'transition duration-200 ease-in')}
-      aria-label={`Select ${item.label.toLowerCase()}`}
+      aria-label={item.label}
       aria-describedby={`${item.value}-description`}
     >
       <div
         className={cn(
           'ring-border relative rounded-[6px] ring-[1px]',
-          'group-data-[state=checked]:ring-primary group-data-[state=checked]:shadow-2xl',
+          'group-data-checked:ring-primary group-data-checked:ring-2',
           'group-focus-visible:ring-2'
         )}
         role='img'
         aria-hidden='false'
-        aria-label={`${item.label} option preview`}
+        aria-label={item.label + '预览'}
       >
         <CircleCheck
           className={cn(
             'fill-primary size-6 stroke-white',
-            'group-data-[state=unchecked]:hidden',
+            'group-data-unchecked:hidden',
             'absolute top-0 right-0 translate-x-1/2 -translate-y-1/2'
           )}
           aria-hidden='true'
@@ -147,7 +153,7 @@ function RadioGroupItem({
         <item.icon
           className={cn(
             !isTheme &&
-              'stroke-primary fill-primary group-data-[state=unchecked]:stroke-muted-foreground group-data-[state=unchecked]:fill-muted-foreground'
+              'stroke-primary fill-primary group-data-unchecked:stroke-muted-foreground group-data-unchecked:fill-muted-foreground'
           )}
           aria-hidden='true'
         />
@@ -159,7 +165,7 @@ function RadioGroupItem({
       >
         {item.label}
       </div>
-    </Item>
+    </RadioButton.Root>
   )
 }
 
@@ -176,7 +182,7 @@ function ThemeConfig() {
         value={theme}
         onValueChange={setTheme}
         className='grid w-full max-w-md grid-cols-3 gap-4'
-        aria-label='Select theme preference'
+        aria-label='选择主题'
         aria-describedby='theme-description'
       >
         {[
@@ -187,12 +193,12 @@ function ThemeConfig() {
           },
           {
             value: 'light',
-            label: '明亮',
+            label: '浅色',
             icon: IconThemeLight,
           },
           {
             value: 'dark',
-            label: '黑暗',
+            label: '深色',
             icon: IconThemeDark,
           },
         ].map((item) => (
@@ -219,7 +225,7 @@ function SidebarConfig() {
         value={variant}
         onValueChange={setVariant}
         className='grid w-full max-w-md grid-cols-3 gap-4'
-        aria-label='Select sidebar style'
+        aria-label='选择侧栏样式'
         aria-describedby='sidebar-description'
       >
         {[
@@ -276,7 +282,7 @@ function LayoutConfig() {
           setCollapsible(v as Collapsible)
         }}
         className='grid w-full max-w-md grid-cols-3 gap-4'
-        aria-label='Select layout style'
+        aria-label='选择布局'
         aria-describedby='layout-description'
       >
         {[

@@ -1,48 +1,47 @@
-import { useEffect, useState } from 'react'
+import { useLocation } from '@tanstack/react-router'
+import { ChevronRight } from 'lucide-react'
+import { menuService } from '@/lib/menu-service'
+import { navigationLinks } from '@/lib/navigation'
 import { cn } from '@/lib/utils'
 import { Separator } from '@/components/ui/separator'
 import { SidebarTrigger } from '@/components/ui/sidebar'
 
-type HeaderProps = React.HTMLAttributes<HTMLElement> & {
-  fixed?: boolean
-  ref?: React.Ref<HTMLElement>
-}
+type HeaderProps = React.ComponentProps<'header'> & { fixed?: boolean }
 
 export function Header({ className, fixed, children, ...props }: HeaderProps) {
-  const [offset, setOffset] = useState(0)
-
-  useEffect(() => {
-    const onScroll = () => {
-      setOffset(document.body.scrollTop || document.documentElement.scrollTop)
-    }
-
-    document.addEventListener('scroll', onScroll, { passive: true })
-
-    return () => document.removeEventListener('scroll', onScroll)
-  }, [])
-
+  const path = useLocation({ select: (l) => l.pathname })
+  const current = navigationLinks(menuService.getCachedMenuData() ?? []).find(
+    (link) => link.url === path
+  )
   return (
     <header
       className={cn(
-        'z-50 h-16',
-        fixed && 'header-fixed peer/header sticky top-0 w-[inherit]',
-        offset > 10 && fixed ? 'shadow' : 'shadow-none',
+        'bg-background/95 z-30 flex h-16 shrink-0 items-center gap-3 border-b px-4 backdrop-blur md:px-6',
+        fixed && 'header-fixed peer/header sticky top-0',
         className
       )}
       {...props}
     >
-      <div
-        className={cn(
-          'relative flex h-full items-center gap-3 p-4 sm:gap-4',
-          offset > 10 &&
-            fixed &&
-            'after:bg-background/20 after:absolute after:inset-0 after:-z-10 after:backdrop-blur-lg'
-        )}
-      >
-        <SidebarTrigger variant='outline' className='max-md:scale-125' />
-        <Separator orientation='vertical' className='h-6' />
-        {children}
-      </div>
+      <SidebarTrigger className='-ms-1' />
+      <Separator
+        orientation='vertical'
+        className='hidden h-5 self-center sm:block'
+      />
+      {current && (
+        <div className='hidden min-w-0 items-center gap-2 text-sm md:flex'>
+          {current.parents.map((title, i) => (
+            <span
+              key={i}
+              className='text-muted-foreground flex items-center gap-2'
+            >
+              <span className='truncate'>{title}</span>
+              <ChevronRight className='size-3.5' />
+            </span>
+          ))}
+          <span className='truncate font-medium'>{current.title}</span>
+        </div>
+      )}
+      {children}
     </header>
   )
 }

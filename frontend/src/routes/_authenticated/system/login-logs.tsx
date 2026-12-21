@@ -7,9 +7,12 @@ const loginLogsSearchSchema = z.object({
   pageSize: z.number().optional().catch(10),
   email: z.string().optional().catch(''),
   status: z
-    .array(z.union([z.literal('success'), z.literal('failed')]))
-    .optional()
-    .catch([]),
+    .preprocess(
+      (value) => (Array.isArray(value) ? value[0] : value),
+      z.enum(['success', 'failed']).optional()
+    )
+    .catch(undefined),
+  source: z.enum(['shadmin', 'github', 'google']).optional().catch(undefined),
 })
 
 export const Route = createFileRoute('/_authenticated/system/login-logs')({

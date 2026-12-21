@@ -43,20 +43,22 @@ export function LogsPrimaryButtons() {
 
       {canCleanLogs && (
         <AlertDialog>
-          <AlertDialogTrigger asChild>
-            <Button
-              variant='destructive'
-              className='space-x-1'
-              disabled={clearAllMutation.isPending}
-            >
-              <span>清空全部</span> <Trash2 className='h-4 w-4' />
-            </Button>
-          </AlertDialogTrigger>
+          <AlertDialogTrigger
+            render={
+              <Button
+                variant='destructive'
+                className='space-x-1'
+                disabled={clearAllMutation.isPending}
+              >
+                <span>清空全部</span> <Trash2 className='h-4 w-4' />
+              </Button>
+            }
+          />
           <AlertDialogContent>
             <AlertDialogHeader>
-              <AlertDialogTitle>确认清空所有日志</AlertDialogTitle>
+              <AlertDialogTitle>确认清空登录日志</AlertDialogTitle>
               <AlertDialogDescription>
-                此操作将永久删除所有登录日志记录，无法恢复。确定要继续吗？
+                此操作将永久删除所有登录记录，并保留本次清空的审计记录。确定要继续吗？
               </AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>

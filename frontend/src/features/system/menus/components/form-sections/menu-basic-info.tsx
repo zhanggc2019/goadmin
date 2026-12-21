@@ -31,7 +31,14 @@ export function MenuBasicInfo({ form, parentMenuOptions }: MenuBasicInfoProps) {
         render={({ field }) => (
           <FormItem>
             <FormLabel>上级菜单</FormLabel>
-            <Select onValueChange={field.onChange} value={field.value}>
+            <Select
+              items={parentMenuOptions?.map(({ id, name }) => ({
+                value: id,
+                label: name,
+              }))}
+              onValueChange={field.onChange}
+              value={field.value || null}
+            >
               <FormControl>
                 <SelectTrigger>
                   <SelectValue placeholder='主类目' />

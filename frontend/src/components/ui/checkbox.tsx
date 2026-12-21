@@ -1,29 +1,31 @@
-import * as React from 'react'
-import * as CheckboxPrimitive from '@radix-ui/react-checkbox'
-import { CheckIcon } from 'lucide-react'
+import { Checkbox as Primitive } from '@base-ui/react/checkbox'
+import { Check, Minus } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
-function Checkbox({
-  className,
-  ...props
-}: React.ComponentProps<typeof CheckboxPrimitive.Root>) {
+type CheckboxProps = Omit<Primitive.Root.Props, 'checked'> & {
+  checked?: boolean | 'indeterminate'
+}
+
+export function Checkbox({ className, checked, ...props }: CheckboxProps) {
+  const mixed = checked === 'indeterminate'
   return (
-    <CheckboxPrimitive.Root
+    <Primitive.Root
       data-slot='checkbox'
+      checked={mixed ? false : checked}
+      indeterminate={mixed}
       className={cn(
-        'peer border-input dark:bg-input/30 data-[state=checked]:bg-primary data-[state=checked]:text-primary-foreground dark:data-[state=checked]:bg-primary data-[state=checked]:border-primary focus-visible:border-ring focus-visible:ring-ring/50 aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive size-4 shrink-0 rounded-[4px] border shadow-xs transition-shadow outline-none focus-visible:ring-[3px] disabled:cursor-not-allowed disabled:opacity-50',
+        'peer border-input bg-background text-primary-foreground focus-visible:ring-ring/40 data-checked:bg-primary data-checked:border-primary data-indeterminate:bg-primary data-indeterminate:border-primary inline-flex size-4 shrink-0 cursor-pointer items-center justify-center rounded-[5px] border shadow-xs transition-colors outline-none focus-visible:ring-3 data-disabled:cursor-not-allowed data-disabled:opacity-50',
         className
       )}
       {...props}
     >
-      <CheckboxPrimitive.Indicator
-        data-slot='checkbox-indicator'
-        className='flex items-center justify-center text-current transition-none'
-      >
-        <CheckIcon className='size-3.5' />
-      </CheckboxPrimitive.Indicator>
-    </CheckboxPrimitive.Root>
+      <Primitive.Indicator data-slot='checkbox-indicator'>
+        {mixed ? (
+          <Minus className='size-3.5' />
+        ) : (
+          <Check className='size-3.5' strokeWidth={3} />
+        )}
+      </Primitive.Indicator>
+    </Primitive.Root>
   )
 }
-
-export { Checkbox }

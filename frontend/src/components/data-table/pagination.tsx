@@ -1,10 +1,10 @@
+import { type Table } from '@tanstack/react-table'
 import {
   ChevronLeftIcon,
   ChevronRightIcon,
-  DoubleArrowLeftIcon,
-  DoubleArrowRightIcon,
-} from '@radix-ui/react-icons'
-import { type Table } from '@tanstack/react-table'
+  ChevronsLeft,
+  ChevronsRight,
+} from 'lucide-react'
 import { cn, getPageNumbers } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import {
@@ -39,7 +39,7 @@ export function DataTablePagination<TData>({
     >
       <div className='flex w-full items-center justify-between'>
         <div className='flex w-[100px] items-center justify-center text-sm font-medium @2xl/main:hidden'>
-          Page {currentPage} of {totalPages}
+          第 {currentPage} / {Math.max(totalPages, 1)} 页
         </div>
         <div className='flex items-center gap-2 @max-2xl/main:flex-row-reverse'>
           <Select
@@ -59,13 +59,13 @@ export function DataTablePagination<TData>({
               ))}
             </SelectContent>
           </Select>
-          <p className='hidden text-sm font-medium sm:block'>Rows per page</p>
+          <p className='hidden text-sm font-medium sm:block'>条 / 页</p>
         </div>
       </div>
 
       <div className='flex items-center sm:space-x-6 lg:space-x-8'>
         <div className='flex w-[100px] items-center justify-center text-sm font-medium @max-3xl/main:hidden'>
-          Page {currentPage} of {totalPages}
+          第 {currentPage} / {Math.max(totalPages, 1)} 页
         </div>
         <div className='flex items-center space-x-2'>
           <Button
@@ -74,8 +74,8 @@ export function DataTablePagination<TData>({
             onClick={() => table.setPageIndex(0)}
             disabled={!table.getCanPreviousPage()}
           >
-            <span className='sr-only'>Go to first page</span>
-            <DoubleArrowLeftIcon className='h-4 w-4' />
+            <span className='sr-only'>首页</span>
+            <ChevronsLeft className='h-4 w-4' />
           </Button>
           <Button
             variant='outline'
@@ -83,7 +83,7 @@ export function DataTablePagination<TData>({
             onClick={() => table.previousPage()}
             disabled={!table.getCanPreviousPage()}
           >
-            <span className='sr-only'>Go to previous page</span>
+            <span className='sr-only'>上一页</span>
             <ChevronLeftIcon className='h-4 w-4' />
           </Button>
 
@@ -98,7 +98,7 @@ export function DataTablePagination<TData>({
                   className='size-8 p-0'
                   onClick={() => table.setPageIndex((pageNumber as number) - 1)}
                 >
-                  <span className='sr-only'>Go to page {pageNumber}</span>
+                  <span className='sr-only'>第 {pageNumber} 页</span>
                   {pageNumber}
                 </Button>
               )}
@@ -111,7 +111,7 @@ export function DataTablePagination<TData>({
             onClick={() => table.nextPage()}
             disabled={!table.getCanNextPage()}
           >
-            <span className='sr-only'>Go to next page</span>
+            <span className='sr-only'>下一页</span>
             <ChevronRightIcon className='h-4 w-4' />
           </Button>
           <Button
@@ -120,8 +120,8 @@ export function DataTablePagination<TData>({
             onClick={() => table.setPageIndex(table.getPageCount() - 1)}
             disabled={!table.getCanNextPage()}
           >
-            <span className='sr-only'>Go to last page</span>
-            <DoubleArrowRightIcon className='h-4 w-4' />
+            <span className='sr-only'>末页</span>
+            <ChevronsRight className='h-4 w-4' />
           </Button>
         </div>
       </div>

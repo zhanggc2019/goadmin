@@ -98,17 +98,22 @@ export function AcceptInvitation() {
         </CardHeader>
         <CardContent>
           {accepted ? (
-            <Button asChild className='w-full'>
-              <Link to='/sign-in'>前往登录</Link>
-            </Button>
+            <Button
+              className='w-full'
+              nativeButton={false}
+              render={<Link to='/sign-in'>前往登录</Link>}
+            />
           ) : !token ? (
             <div className='space-y-4'>
               <p className='text-destructive text-sm'>
                 邀请链接无效或已过期，请联系邀请人重新发送。
               </p>
-              <Button asChild variant='outline' className='w-full'>
-                <Link to='/sign-in'>返回登录</Link>
-              </Button>
+              <Button
+                variant='outline'
+                className='w-full'
+                nativeButton={false}
+                render={<Link to='/sign-in'>返回登录</Link>}
+              />
             </div>
           ) : (
             <Form {...form}>

@@ -43,6 +43,7 @@ CLI 配置作用域限定在 `cli/` 目录下，请勿将 CLI 专属配置添加
 ```text
 shadmin-cli
 ├── login            [--server URL]
+├── mcp
 ├── logout
 ├── whoami
 ├── users
@@ -75,6 +76,39 @@ shadmin-cli users list --page 1 --page-size 10
 shadmin-cli menus tree --pretty
 shadmin-cli api-resources list
 ```
+
+## MCP
+
+在 `cli` 目录构建 `go build -o shadmin-cli .`，将可执行文件放入 PATH。Windows 可使用 `go build -o shadmin-cli.exe .`。设置 `SHADMIN_CONFIG` 指向用户私有目录中的绝对路径，执行 `shadmin-cli login --server http://localhost:55667` 完成设备登录。访问远端服务时使用 HTTPS。
+
+在支持 stdio 的 MCP 客户端中配置下列服务。将路径改为上一步的配置文件，Windows 可使用 `C:/Users/你的用户名/.config/shadmin/cli.env`。
+
+```json
+{
+  "mcpServers": {
+    "shadmin": {
+      "command": "shadmin-cli",
+      "args": ["mcp"],
+      "env": {
+        "SHADMIN_CONFIG": "/home/user/.config/shadmin/cli.env"
+      }
+    }
+  }
+}
+```
+
+| 工具 | 功能 |
+| --- | --- |
+| `shadmin_whoami` | 当前账号 ID、用户名和状态 |
+| `shadmin_list_users` | 分页查询用户 |
+| `shadmin_list_roles` | 列出角色 |
+| `shadmin_list_activity_logs` | 分页查询操作，支持 `audit` 和 `result` |
+| `shadmin_activity_summary` | 最近 30 个 UTC 自然日的汇总 |
+| `shadmin_list_login_logs` | 分页查询登录结果，支持 `status` |
+
+分页工具接受 `page` 和 `page_size`，默认每页 10 条，最多 50 条。服务只通过标准输入输出通信，复用当前账号的 API 权限。每次调用重新读取登录状态。可以先调用 `shadmin_whoami` 核对身份。不要把令牌直接写进客户端配置。
+
+新增只读工具时，在 `internal/mcpserver/types.go` 声明输入、校验和允许返回的字段，在 `server.go` 注册固定 API 路径，再补充协议测试。不要让工具调用者提供服务地址或任意请求路径。
 
 ## 退出码
 
@@ -121,7 +155,7 @@ cli/
 ## 测试
 
 ```bash
-make test   # config + client 单元测试（基于 httptest）
+go test -race ./...   # 包含 MCP 协议、权限、字段过滤及 CLI 测试
 ```
 
 ## 路线图
@@ -130,4 +164,4 @@ make test   # config + client 单元测试（基于 httptest）
 
 - 写命令（create / update / delete），需配合更严格的审计机制。
 - 后端审计字段，用于区分 CLI 与 Web 来源。
-- 在同一客户端层之上可选的 MCP Server 封装。
+- 为新增只读工具补充更多业务模块。

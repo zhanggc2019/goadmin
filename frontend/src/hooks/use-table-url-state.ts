@@ -148,11 +148,12 @@ export function useTableUrlState(
         replace: true,
         search: (prev) => ({
           ...(prev as SearchRecord),
+          [pageKey]: undefined,
           [globalFilterKey]: value ? value : undefined,
         }),
       })
     },
-    [globalFilter, trimGlobal, navigate, globalFilterKey]
+    [globalFilter, trimGlobal, navigate, globalFilterKey, pageKey]
   )
 
   const onGlobalFilterChange: OnChangeFn<string> | undefined =
@@ -167,7 +168,7 @@ export function useTableUrlState(
         typeof updater === 'function' ? updater(columnFilters) : updater
       setColumnFilters(next)
 
-      const patch: Record<string, unknown> = {}
+      const patch: Record<string, unknown> = { [pageKey]: undefined }
 
       for (const cfg of columnFiltersCfg) {
         const found = next.find((f) => f.id === cfg.columnId)

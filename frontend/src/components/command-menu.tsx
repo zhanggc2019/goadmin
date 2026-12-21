@@ -1,94 +1,66 @@
-import React from 'react'
 import { useNavigate } from '@tanstack/react-router'
-import { ArrowRight, ChevronRight, Laptop, Moon, Sun } from 'lucide-react'
+import { ArrowUpRight, Laptop, Moon, Sun, ArrowRight } from 'lucide-react'
+import { navigationLinks } from '@/lib/navigation'
 import { useSearch } from '@/context/search-provider'
 import { useTheme } from '@/context/theme-provider'
 import { getSidebarData } from '@/hooks/use-sidebar-data'
-import {
-  CommandDialog,
-  CommandEmpty,
-  CommandGroup,
-  CommandInput,
-  CommandItem,
-  CommandList,
-  CommandSeparator,
-} from '@/components/ui/command'
-import { ScrollArea } from './ui/scroll-area'
+import { CommandDialog } from '@/components/ui/command'
 
 export function CommandMenu() {
   const navigate = useNavigate()
   const { setTheme } = useTheme()
   const { open, setOpen } = useSearch()
-
-  // Get dynamic sidebar data with cached menu items
-  const sidebarData = getSidebarData()
-
-  const runCommand = React.useCallback(
-    (command: () => unknown) => {
-      setOpen(false)
-      command()
-    },
-    [setOpen]
-  )
-
+  const links = navigationLinks(getSidebarData().navGroups)
   return (
-    <CommandDialog modal open={open} onOpenChange={setOpen}>
-      <CommandInput placeholder='Type a command or search...' />
-      <CommandList>
-        <ScrollArea type='hover' className='h-72 pe-1'>
-          <CommandEmpty>No results found.</CommandEmpty>
-          {sidebarData.navGroups.map((group) => (
-            <CommandGroup key={group.title} heading={group.title}>
-              {group.items?.map((navItem, i) => {
-                if (navItem.url)
-                  return (
-                    <CommandItem
-                      key={`${navItem.url}-${i}`}
-                      value={navItem.title}
-                      onSelect={() => {
-                        runCommand(() => navigate({ to: navItem.url }))
-                      }}
-                    >
-                      <div className='flex size-4 items-center justify-center'>
-                        <ArrowRight className='text-muted-foreground/80 size-2' />
-                      </div>
-                      {navItem.title}
-                    </CommandItem>
-                  )
-
-                return navItem.items?.map((subItem, i) => (
-                  <CommandItem
-                    key={`${navItem.title}-${subItem.url}-${i}`}
-                    value={`${navItem.title}-${subItem.url}`}
-                    onSelect={() => {
-                      runCommand(() => navigate({ to: subItem.url }))
-                    }}
-                  >
-                    <div className='flex size-4 items-center justify-center'>
-                      <ArrowRight className='text-muted-foreground/80 size-2' />
-                    </div>
-                    {navItem.title} <ChevronRight /> {subItem.title}
-                  </CommandItem>
-                ))
-              })}
-            </CommandGroup>
-          ))}
-          <CommandSeparator />
-          <CommandGroup heading='Theme'>
-            <CommandItem onSelect={() => runCommand(() => setTheme('light'))}>
-              <Sun /> <span>Light</span>
-            </CommandItem>
-            <CommandItem onSelect={() => runCommand(() => setTheme('dark'))}>
-              <Moon className='scale-90' />
-              <span>Dark</span>
-            </CommandItem>
-            <CommandItem onSelect={() => runCommand(() => setTheme('system'))}>
-              <Laptop />
-              <span>System</span>
-            </CommandItem>
-          </CommandGroup>
-        </ScrollArea>
-      </CommandList>
-    </CommandDialog>
+    <CommandDialog
+      open={open}
+      onOpenChange={setOpen}
+      placeholder='搜索页面或切换主题'
+      groups={[
+        {
+          heading: '页面',
+          items: links.map((link) => ({
+            value: [...link.parents, link.title, link.url].join(' '),
+            label: (
+              <>
+                {link.external ? <ArrowUpRight /> : <ArrowRight />}
+                {link.title}
+                <span className='text-muted-foreground ms-auto text-xs'>
+                  {link.parents.join(' / ')}
+                </span>
+              </>
+            ),
+            onSelect: () => {
+              setOpen(false)
+              if (link.external)
+                window.open(link.url, '_blank', 'noopener,noreferrer')
+              else void navigate({ to: link.url })
+            },
+          })),
+        },
+        {
+          heading: '外观',
+          items: (
+            [
+              ['light', '浅色', Sun],
+              ['dark', '深色', Moon],
+              ['system', '跟随系统', Laptop],
+            ] as const
+          ).map(([key, label, Icon]) => ({
+            value: label + ' ' + key,
+            label: (
+              <>
+                <Icon />
+                {label}
+              </>
+            ),
+            onSelect: () => {
+              setTheme(key)
+              setOpen(false)
+            },
+          })),
+        },
+      ]}
+    />
   )
 }

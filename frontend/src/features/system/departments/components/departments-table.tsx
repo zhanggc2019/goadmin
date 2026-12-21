@@ -134,7 +134,7 @@ export function DepartmentsTable() {
         />
       </div>
 
-      <div className='overflow-hidden rounded-md border'>
+      <div className='bg-card overflow-hidden rounded-xl border shadow-xs'>
         <Table>
           <TableHeader>
             {table.getHeaderGroups().map((headerGroup) => (

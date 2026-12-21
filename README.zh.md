@@ -13,7 +13,7 @@
 [![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 [![License](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
-`Gin` · `Ent ORM` · `Casbin` · `Shadcn UI` · `TanStack Router` · `Tailwind CSS`
+`Gin` · `Ent ORM` · `Casbin` · `shadcn/ui` · `Base UI` · `TanStack Router` · `Tailwind CSS`
 
 </div>
 
@@ -24,7 +24,9 @@
 - 🌗 **亮色 & 暗色主题** — 无缝切换，支持系统偏好检测
 - 📱 **响应式设计** — 适配桌面端、平板和移动端
 - 🔍 **全局搜索** — 快速导航菜单和资源
-- 📊 **数据仪表板** — 图表和统计数据可视化
+- 📊 **系统概览** — 按权限展示操作趋势、快捷入口、最近操作和登录记录
+- **操作与审计** — [日志范围、查询与升级说明](docs/getting-started/activity.zh.md)
+- **MCP** — 通过 [CLI 的本地服务](cli/README.zh.md#mcp) 提供 6 个只读工具
 - 🗂️ **动态菜单管理** — 后端驱动的菜单树，权限感知渲染
 - ⚡ **缓存管理** — 支持 Redis 或 go-cache，灵活可选
 - 🗄️ **多数据库支持** — 开箱即用支持 SQLite（默认）、PostgreSQL、MySQL
@@ -39,8 +41,8 @@
 ### 运行
 
 ```bash
-git clone https://github.com/ahaodev/shadmin.git
-cd shadmin
+git clone https://github.com/zhanggc2019/goadmin.git
+cd goadmin
 
 # 构建嵌入后端的前端资源。
 cd frontend

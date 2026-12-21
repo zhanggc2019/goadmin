@@ -2,6 +2,7 @@ import { type ColumnDef } from '@tanstack/react-table'
 import { type User } from '@/types/user'
 import { cn } from '@/lib/utils'
 import { userSourceLabel } from '@/constants/user-source'
+import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar'
 import { Badge } from '@/components/ui/badge'
 import { Checkbox } from '@/components/ui/checkbox'
 import { DataTableColumnHeader } from '@/components/data-table'
@@ -18,7 +19,7 @@ export const usersColumns: ColumnDef<User>[] = [
           (table.getIsSomePageRowsSelected() && 'indeterminate')
         }
         onCheckedChange={(value) => table.toggleAllPageRowsSelected(!!value)}
-        aria-label='Select all'
+        aria-label='全选'
         className='translate-y-[2px]'
       />
     ),
@@ -29,7 +30,7 @@ export const usersColumns: ColumnDef<User>[] = [
       <Checkbox
         checked={row.getIsSelected()}
         onCheckedChange={(value) => row.toggleSelected(!!value)}
-        aria-label='Select row'
+        aria-label='选择此行'
         className='translate-y-[2px]'
       />
     ),
@@ -42,12 +43,22 @@ export const usersColumns: ColumnDef<User>[] = [
       <DataTableColumnHeader column={column} title='用户名' />
     ),
     cell: ({ row }) => (
-      <LongText className='max-w-36 ps-3'>{row.getValue('username')}</LongText>
+      <div className='flex items-center gap-2.5'>
+        <Avatar className='size-8'>
+          <AvatarImage src={row.original.avatar || undefined} alt='' />
+          <AvatarFallback className='bg-secondary text-primary text-sm font-medium'>
+            {row.original.username.slice(0, 1).toUpperCase()}
+          </AvatarFallback>
+        </Avatar>
+        <LongText className='max-w-36 font-medium'>
+          {row.getValue('username')}
+        </LongText>
+      </div>
     ),
     meta: {
       className: cn(
         'drop-shadow-[0_1px_2px_rgb(0_0_0_/_0.1)] dark:drop-shadow-[0_1px_2px_rgb(255_255_255_/_0.1)]',
-        'sticky start-6 @4xl/content:table-cell @4xl/content:drop-shadow-none'
+        'sticky start-12 @4xl/content:table-cell @4xl/content:drop-shadow-none'
       ),
     },
     enableHiding: false,
@@ -57,6 +68,7 @@ export const usersColumns: ColumnDef<User>[] = [
     header: ({ column }) => (
       <DataTableColumnHeader column={column} title='昵称' />
     ),
+    meta: { displayName: '昵称' },
     cell: ({ row }) => <div>{row.getValue('nickname') || '-'}</div>,
     enableSorting: false,
   },
@@ -65,6 +77,7 @@ export const usersColumns: ColumnDef<User>[] = [
     header: ({ column }) => (
       <DataTableColumnHeader column={column} title='邮箱' />
     ),
+    meta: { displayName: '邮箱' },
     cell: ({ row }) => (
       <div className='w-fit text-nowrap'>{row.getValue('email')}</div>
     ),
@@ -74,6 +87,7 @@ export const usersColumns: ColumnDef<User>[] = [
     header: ({ column }) => (
       <DataTableColumnHeader column={column} title='来源' />
     ),
+    meta: { displayName: '来源' },
     cell: ({ row }) => (
       <Badge variant='outline' className='text-xs'>
         {userSourceLabel(row.getValue('source') as string | undefined)}
@@ -86,6 +100,7 @@ export const usersColumns: ColumnDef<User>[] = [
     header: ({ column }) => (
       <DataTableColumnHeader column={column} title='手机号码' />
     ),
+    meta: { displayName: '手机号码' },
     cell: ({ row }) => <div>{row.getValue('phone') || '-'}</div>,
     enableSorting: false,
   },
@@ -94,6 +109,7 @@ export const usersColumns: ColumnDef<User>[] = [
     header: ({ column }) => (
       <DataTableColumnHeader column={column} title='角色' />
     ),
+    meta: { displayName: '角色' },
     cell: ({ row }) => {
       const roles = row.getValue('roles') as string[] | undefined
       if (!roles || roles.length === 0) {
@@ -116,6 +132,7 @@ export const usersColumns: ColumnDef<User>[] = [
     header: ({ column }) => (
       <DataTableColumnHeader column={column} title='部门' />
     ),
+    meta: { displayName: '部门' },
     cell: ({ row }) => {
       const deptName = row.getValue('department_name') as string | undefined
       return deptName ? (
@@ -138,15 +155,15 @@ export const usersColumns: ColumnDef<User>[] = [
       const getStatusColor = (status: string) => {
         switch (status) {
           case 'active':
-            return 'bg-green-100 text-green-800 border-green-200'
+            return 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/15'
           case 'inactive':
-            return 'bg-gray-100 text-gray-800 border-gray-200'
+            return 'bg-muted text-muted-foreground'
           case 'invited':
-            return 'bg-blue-100 text-blue-800 border-blue-200'
+            return 'bg-secondary text-primary'
           case 'suspended':
-            return 'bg-red-100 text-red-800 border-red-200'
+            return 'bg-destructive/10 text-destructive'
           default:
-            return 'bg-gray-100 text-gray-800 border-gray-200'
+            return 'bg-muted text-muted-foreground'
         }
       }
       return (
@@ -155,7 +172,12 @@ export const usersColumns: ColumnDef<User>[] = [
             variant='outline'
             className={cn('capitalize', getStatusColor(status))}
           >
-            {status}
+            {{
+              active: '正常',
+              inactive: '停用',
+              invited: '已邀请',
+              suspended: '已暂停',
+            }[status] ?? status}
           </Badge>
         </div>
       )

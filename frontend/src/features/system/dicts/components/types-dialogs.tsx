@@ -100,7 +100,11 @@ function DictTypeFormFields({ form }: DictTypeFormFieldsProps) {
         render={({ field }) => (
           <FormItem>
             <FormLabel>状态</FormLabel>
-            <Select onValueChange={field.onChange} value={field.value}>
+            <Select
+              items={{ active: '启用', inactive: '禁用' }}
+              onValueChange={field.onChange}
+              value={field.value}
+            >
               <FormControl>
                 <SelectTrigger>
                   <SelectValue placeholder='选择状态' />
@@ -261,11 +265,13 @@ export function TypesDialogs() {
             </form>
           </Form>
           <DialogFooter>
-            <DialogClose asChild>
-              <Button variant='outline' disabled={createMutation.isPending}>
-                取消
-              </Button>
-            </DialogClose>
+            <DialogClose
+              render={
+                <Button variant='outline' disabled={createMutation.isPending}>
+                  取消
+                </Button>
+              }
+            />
             <Button
               type='submit'
               form='create-type-form'
@@ -293,11 +299,13 @@ export function TypesDialogs() {
             </form>
           </Form>
           <DialogFooter>
-            <DialogClose asChild>
-              <Button variant='outline' disabled={updateMutation.isPending}>
-                取消
-              </Button>
-            </DialogClose>
+            <DialogClose
+              render={
+                <Button variant='outline' disabled={updateMutation.isPending}>
+                  取消
+                </Button>
+              }
+            />
             <Button
               type='submit'
               form='edit-type-form'

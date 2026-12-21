@@ -29,6 +29,7 @@ import { Route as AuthenticatedHelpCenterIndexRouteImport } from './routes/_auth
 import { Route as AuthenticatedSettingsIndexRouteImport } from './routes/_authenticated/settings/index'
 import { Route as AuthenticatedSettingsAccountRouteImport } from './routes/_authenticated/settings/account'
 import { Route as AuthenticatedSettingsAppearanceRouteImport } from './routes/_authenticated/settings/appearance'
+import { Route as AuthenticatedSystemActivityLogsRouteImport } from './routes/_authenticated/system/activity-logs'
 import { Route as AuthenticatedSystemApiResourcesRouteImport } from './routes/_authenticated/system/api-resources'
 import { Route as AuthenticatedSystemDepartmentsRouteImport } from './routes/_authenticated/system/departments'
 import { Route as AuthenticatedSystemDictRouteImport } from './routes/_authenticated/system/dict'
@@ -142,6 +143,12 @@ const AuthenticatedSettingsAppearanceRoute =
     path: '/appearance',
     getParentRoute: () => AuthenticatedSettingsRouteRoute,
   } as any)
+const AuthenticatedSystemActivityLogsRoute =
+  AuthenticatedSystemActivityLogsRouteImport.update({
+    id: '/system/activity-logs',
+    path: '/system/activity-logs',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedSystemApiResourcesRoute =
   AuthenticatedSystemApiResourcesRouteImport.update({
     id: '/system/api-resources',
@@ -199,6 +206,7 @@ export interface FileRoutesByFullPath {
   '/errors/$error': typeof AuthenticatedErrorsErrorRoute
   '/settings/account': typeof AuthenticatedSettingsAccountRoute
   '/settings/appearance': typeof AuthenticatedSettingsAppearanceRoute
+  '/system/activity-logs': typeof AuthenticatedSystemActivityLogsRoute
   '/system/api-resources': typeof AuthenticatedSystemApiResourcesRoute
   '/system/departments': typeof AuthenticatedSystemDepartmentsRoute
   '/system/dict': typeof AuthenticatedSystemDictRoute
@@ -226,6 +234,7 @@ export interface FileRoutesByTo {
   '/errors/$error': typeof AuthenticatedErrorsErrorRoute
   '/settings/account': typeof AuthenticatedSettingsAccountRoute
   '/settings/appearance': typeof AuthenticatedSettingsAppearanceRoute
+  '/system/activity-logs': typeof AuthenticatedSystemActivityLogsRoute
   '/system/api-resources': typeof AuthenticatedSystemApiResourcesRoute
   '/system/departments': typeof AuthenticatedSystemDepartmentsRoute
   '/system/dict': typeof AuthenticatedSystemDictRoute
@@ -256,6 +265,7 @@ export interface FileRoutesById {
   '/_authenticated/errors/$error': typeof AuthenticatedErrorsErrorRoute
   '/_authenticated/settings/account': typeof AuthenticatedSettingsAccountRoute
   '/_authenticated/settings/appearance': typeof AuthenticatedSettingsAppearanceRoute
+  '/_authenticated/system/activity-logs': typeof AuthenticatedSystemActivityLogsRoute
   '/_authenticated/system/api-resources': typeof AuthenticatedSystemApiResourcesRoute
   '/_authenticated/system/departments': typeof AuthenticatedSystemDepartmentsRoute
   '/_authenticated/system/dict': typeof AuthenticatedSystemDictRoute
@@ -286,6 +296,7 @@ export interface FileRouteTypes {
     | '/errors/$error'
     | '/settings/account'
     | '/settings/appearance'
+    | '/system/activity-logs'
     | '/system/api-resources'
     | '/system/departments'
     | '/system/dict'
@@ -313,6 +324,7 @@ export interface FileRouteTypes {
     | '/errors/$error'
     | '/settings/account'
     | '/settings/appearance'
+    | '/system/activity-logs'
     | '/system/api-resources'
     | '/system/departments'
     | '/system/dict'
@@ -342,6 +354,7 @@ export interface FileRouteTypes {
     | '/_authenticated/errors/$error'
     | '/_authenticated/settings/account'
     | '/_authenticated/settings/appearance'
+    | '/_authenticated/system/activity-logs'
     | '/_authenticated/system/api-resources'
     | '/_authenticated/system/departments'
     | '/_authenticated/system/dict'
@@ -510,6 +523,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedSettingsAppearanceRouteImport
       parentRoute: typeof AuthenticatedSettingsRouteRoute
     }
+    '/_authenticated/system/activity-logs': {
+      id: '/_authenticated/system/activity-logs'
+      path: '/system/activity-logs'
+      fullPath: '/system/activity-logs'
+      preLoaderRoute: typeof AuthenticatedSystemActivityLogsRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/system/api-resources': {
       id: '/_authenticated/system/api-resources'
       path: '/system/api-resources'
@@ -585,6 +605,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedIndexRoute: typeof AuthenticatedIndexRoute
   AuthenticatedAuthDeviceRoute: typeof AuthenticatedAuthDeviceRoute
   AuthenticatedErrorsErrorRoute: typeof AuthenticatedErrorsErrorRoute
+  AuthenticatedSystemActivityLogsRoute: typeof AuthenticatedSystemActivityLogsRoute
   AuthenticatedSystemApiResourcesRoute: typeof AuthenticatedSystemApiResourcesRoute
   AuthenticatedSystemDepartmentsRoute: typeof AuthenticatedSystemDepartmentsRoute
   AuthenticatedSystemDictRoute: typeof AuthenticatedSystemDictRoute
@@ -600,6 +621,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedIndexRoute: AuthenticatedIndexRoute,
   AuthenticatedAuthDeviceRoute: AuthenticatedAuthDeviceRoute,
   AuthenticatedErrorsErrorRoute: AuthenticatedErrorsErrorRoute,
+  AuthenticatedSystemActivityLogsRoute: AuthenticatedSystemActivityLogsRoute,
   AuthenticatedSystemApiResourcesRoute: AuthenticatedSystemApiResourcesRoute,
   AuthenticatedSystemDepartmentsRoute: AuthenticatedSystemDepartmentsRoute,
   AuthenticatedSystemDictRoute: AuthenticatedSystemDictRoute,

@@ -40,7 +40,7 @@ type DataTableProps = {
 }
 
 const TableContent = memo(({ table }: { table: ReactTable<ApiResource> }) => (
-  <div className='overflow-hidden rounded-md border'>
+  <div className='bg-card overflow-hidden rounded-xl border shadow-xs'>
     <Table>
       <TableHeader>
         {table
@@ -54,7 +54,7 @@ const TableContent = memo(({ table }: { table: ReactTable<ApiResource> }) => (
                       key={header.id}
                       colSpan={header.colSpan}
                       className={cn(
-                        'bg-background group-hover/row:bg-muted group-data-[state=selected]/row:bg-muted',
+                        'bg-muted group-hover/row:bg-muted group-data-[state=selected]/row:bg-muted',
                         (header.column.columnDef.meta as { className?: string })
                           ?.className ?? ''
                       )}

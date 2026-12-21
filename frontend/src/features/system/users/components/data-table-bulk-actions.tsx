@@ -54,19 +54,21 @@ export function DataTableBulkActions<TData>({
       <BulkActionsToolbar table={table} entityName='user'>
         {canInvite && (
           <Tooltip>
-            <TooltipTrigger asChild>
-              <Button
-                variant='outline'
-                size='icon'
-                onClick={handleBulkInvite}
-                className='size-8'
-                aria-label='邀请选中的用户'
-                title='邀请选中的用户'
-              >
-                <Mail />
-                <span className='sr-only'>邀请选中的用户</span>
-              </Button>
-            </TooltipTrigger>
+            <TooltipTrigger
+              render={
+                <Button
+                  variant='outline'
+                  size='icon'
+                  onClick={handleBulkInvite}
+                  className='size-8'
+                  aria-label='邀请选中的用户'
+                  title='邀请选中的用户'
+                >
+                  <Mail />
+                  <span className='sr-only'>邀请选中的用户</span>
+                </Button>
+              }
+            />
             <TooltipContent>
               <p>邀请选中的用户</p>
             </TooltipContent>
@@ -75,20 +77,22 @@ export function DataTableBulkActions<TData>({
 
         {canEdit && (
           <Tooltip>
-            <TooltipTrigger asChild>
-              <Button
-                variant='outline'
-                size='icon'
-                onClick={() => handleBulkStatusChange('active')}
-                className='size-8'
-                disabled={bulkUpdateUsers.isPending}
-                aria-label='激活选中的用户'
-                title='激活选中的用户'
-              >
-                <UserCheck />
-                <span className='sr-only'>激活选中的用户</span>
-              </Button>
-            </TooltipTrigger>
+            <TooltipTrigger
+              render={
+                <Button
+                  variant='outline'
+                  size='icon'
+                  onClick={() => handleBulkStatusChange('active')}
+                  className='size-8'
+                  disabled={bulkUpdateUsers.isPending}
+                  aria-label='激活选中的用户'
+                  title='激活选中的用户'
+                >
+                  <UserCheck />
+                  <span className='sr-only'>激活选中的用户</span>
+                </Button>
+              }
+            />
             <TooltipContent>
               <p>激活选中的用户</p>
             </TooltipContent>
@@ -97,20 +101,22 @@ export function DataTableBulkActions<TData>({
 
         {canEdit && (
           <Tooltip>
-            <TooltipTrigger asChild>
-              <Button
-                variant='outline'
-                size='icon'
-                onClick={() => handleBulkStatusChange('inactive')}
-                className='size-8'
-                disabled={bulkUpdateUsers.isPending}
-                aria-label='停用选中的用户'
-                title='停用选中的用户'
-              >
-                <UserX />
-                <span className='sr-only'>停用选中的用户</span>
-              </Button>
-            </TooltipTrigger>
+            <TooltipTrigger
+              render={
+                <Button
+                  variant='outline'
+                  size='icon'
+                  onClick={() => handleBulkStatusChange('inactive')}
+                  className='size-8'
+                  disabled={bulkUpdateUsers.isPending}
+                  aria-label='停用选中的用户'
+                  title='停用选中的用户'
+                >
+                  <UserX />
+                  <span className='sr-only'>停用选中的用户</span>
+                </Button>
+              }
+            />
             <TooltipContent>
               <p>停用选中的用户</p>
             </TooltipContent>
@@ -119,19 +125,21 @@ export function DataTableBulkActions<TData>({
 
         {canDelete && (
           <Tooltip>
-            <TooltipTrigger asChild>
-              <Button
-                variant='destructive'
-                size='icon'
-                onClick={() => setShowDeleteConfirm(true)}
-                className='size-8'
-                aria-label='删除选中的用户'
-                title='删除选中的用户'
-              >
-                <Trash2 />
-                <span className='sr-only'>删除选中的用户</span>
-              </Button>
-            </TooltipTrigger>
+            <TooltipTrigger
+              render={
+                <Button
+                  variant='destructive'
+                  size='icon'
+                  onClick={() => setShowDeleteConfirm(true)}
+                  className='size-8'
+                  aria-label='删除选中的用户'
+                  title='删除选中的用户'
+                >
+                  <Trash2 />
+                  <span className='sr-only'>删除选中的用户</span>
+                </Button>
+              }
+            />
             <TooltipContent>
               <p>删除选中的用户</p>
             </TooltipContent>

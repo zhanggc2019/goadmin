@@ -22,6 +22,7 @@ type Usecases struct {
 	Menu           domain.MenuUseCase
 	ApiResource    domain.ApiResourceUseCase
 	LoginLog       domain.LoginLogUseCase
+	ActivityLog    domain.ActivityLogUseCase
 	Dict           domain.DictUseCase
 	Department     domain.DepartmentUseCase
 }
@@ -85,6 +86,7 @@ func newUsecases(app *Application) *Usecases {
 		Menu:        usecase.NewMenuUsecase(menuRepo, timeout),
 		ApiResource: usecase.NewApiResourceUsecase(repository.NewApiResourceRepository(db), timeout),
 		LoginLog:    loginLog,
+		ActivityLog: usecase.NewActivityLogUsecase(repository.NewActivityLogRepository(db), timeout),
 		Dict:        usecase.NewDictUsecase(repository.NewDictRepository(db), timeout),
 		Department:  usecase.NewDepartmentUsecase(repository.NewDepartmentRepository(db), timeout),
 	}

@@ -158,7 +158,7 @@ export function MenusTable({ onMenuSelect }: MenusTableProps) {
         />
       </div>
 
-      <div className='overflow-hidden rounded-md border'>
+      <div className='bg-card overflow-hidden rounded-xl border shadow-xs'>
         <Table>
           <TableHeader>
             {table.getHeaderGroups().map((headerGroup) => (

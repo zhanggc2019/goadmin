@@ -1,27 +1,33 @@
+import { Brand } from '@/components/brand'
+import { ThemeSwitch } from '@/components/theme-switch'
+
 type AuthLayoutProps = {
   children: React.ReactNode
 }
 
 export function AuthLayout({ children }: AuthLayoutProps) {
   return (
-    <div className='container grid h-svh max-w-none items-center justify-center'>
-      <div className='mx-auto flex w-full flex-col justify-center space-y-2 py-8 sm:w-[480px] sm:p-8'>
-        <div className='mb-4 flex items-center justify-center'>
-          <svg
-            xmlns='http://www.w3.org/2000/svg'
-            viewBox='0 0 24 24'
-            fill='none'
-            stroke='currentColor'
-            strokeWidth='2'
-            strokeLinecap='round'
-            strokeLinejoin='round'
-            className='me-2 h-6 w-6'
-          >
-            <path d='M15 6v12a3 3 0 1 0 3-3H6a3 3 0 1 0 3 3V6a3 3 0 1 0-3 3h12a3 3 0 1 0-3-3' />
-          </svg>
-          <h1 className='text-xl font-medium'>Shadmin</h1>
+    <div className='grid min-h-svh lg:grid-cols-2 lg:p-3'>
+      <aside className='relative hidden overflow-hidden rounded-2xl bg-[#244add] lg:block'>
+        <img
+          src='/images/layers.svg'
+          alt=''
+          className='absolute inset-0 size-full object-cover'
+        />
+        <div className='relative p-9'>
+          <Brand inverse />
         </div>
-        {children}
+      </aside>
+      <div className='flex min-w-0 flex-col'>
+        <header className='flex items-center justify-between px-6 py-5 lg:justify-end lg:px-8'>
+          <div className='lg:hidden'>
+            <Brand />
+          </div>
+          <ThemeSwitch />
+        </header>
+        <main className='mx-auto flex w-full max-w-md grow flex-col justify-center px-6 pt-8 pb-24 sm:px-9 [&_[data-slot=card-content]]:px-0 [&_[data-slot=card-header]]:px-0 [&>[data-slot=card]]:border-0 [&>[data-slot=card]]:shadow-none'>
+          {children}
+        </main>
       </div>
     </div>
   )

@@ -60,7 +60,7 @@ export function ForgotPasswordForm({
             </FormItem>
           )}
         />
-        <Button className='mt-2' disabled={isLoading}>
+        <Button type='submit' className='mt-2' disabled={isLoading}>
           继续
           {isLoading ? <Loader2 className='animate-spin' /> : <ArrowRight />}
         </Button>

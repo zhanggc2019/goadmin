@@ -17,15 +17,15 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
 
   return (
     <Sidebar {...props} collapsible={collapsible} variant={variant}>
-      <SidebarHeader>
+      <SidebarHeader className='h-16 border-b'>
         <TeamSwitcher />
       </SidebarHeader>
-      <SidebarContent className='p-0'>
+      <SidebarContent className='gap-1 p-3 group-data-[collapsible=icon]:px-2'>
         {sidebarData.navGroups.map((props) => (
           <NavGroup key={props.title} {...props} />
         ))}
       </SidebarContent>
-      <SidebarFooter>
+      <SidebarFooter className='border-t'>
         <NavUser user={sidebarData.user} />
       </SidebarFooter>
       <SidebarRail />

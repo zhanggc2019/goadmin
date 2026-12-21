@@ -1,0 +1,72 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 720 900" fill="none">
+  <defs>
+    <linearGradient id="sky" x2=".4" y2="1">
+      <stop stop-color="#779afa"/>
+      <stop offset=".47" stop-color="#3967f9"/>
+      <stop offset="1" stop-color="#132db2"/>
+    </linearGradient>
+    <radialGradient id="light">
+      <stop stop-color="#c3f6ff" stop-opacity=".65"/>
+      <stop offset="1" stop-color="#87d4ff" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="surface" x1="0" y1="0" x2="1" y2=".95">
+      <stop stop-color="#fff" stop-opacity=".92"/>
+      <stop offset=".28" stop-color="#b4deff" stop-opacity=".55"/>
+      <stop offset=".65" stop-color="#5985ff" stop-opacity=".54"/>
+      <stop offset="1" stop-color="#bcfbff" stop-opacity=".9"/>
+    </linearGradient>
+    <linearGradient id="edge">
+      <stop stop-color="#b9efff"/>
+      <stop offset=".06" stop-color="#78bcff"/>
+      <stop offset=".45" stop-color="#5490ff"/>
+      <stop offset=".5" stop-color="#d6fbff"/>
+      <stop offset=".55" stop-color="#4374ff"/>
+      <stop offset=".94" stop-color="#1837d3"/>
+      <stop offset="1" stop-color="#91cbff"/>
+    </linearGradient>
+    <linearGradient id="line" x2="1" y2=".5">
+      <stop stop-color="white"/>
+      <stop offset=".52" stop-color="#d6f4ff" stop-opacity=".28"/>
+      <stop offset="1" stop-color="#ecffff"/>
+    </linearGradient>
+    <pattern id="grid" width="128" height="72" patternUnits="userSpaceOnUse" x="40" y="18">
+      <path d="M0 0 128 72M128 0 0 72" stroke="white" stroke-width=".8" opacity=".18"/>
+    </pattern>
+    <filter id="blur" x="-50%" y="-80%" width="200%" height="260%">
+      <feGaussianBlur stdDeviation="24"/>
+    </filter>
+    <path id="square" d="M-196 -16 -31 -109Q0 -126 31 -109L196 -16Q224 0 196 16L31 109Q0 126 -31 109L-196 16Q-224 0 -196 -16Z"/>
+    <g id="layer" stroke="url(#line)">
+      <path d="M-210 0v12q0 8 14 16l165 93q31 17 62 0l165 -93q14 -8 14 -16V0" fill="url(#edge)"/>
+      <use xlink:href="#square" fill="url(#surface)" stroke-width="1.6"/>
+      <use xlink:href="#square" transform="scale(.96)" stroke-opacity=".48"/>
+    </g>
+    <g id="node">
+      <circle r="10" fill="#fff" opacity=".16"/>
+      <circle r="3" fill="white"/>
+    </g>
+  </defs>
+  <path fill="url(#sky)" d="M0 0h720v900H0z"/>
+  <ellipse cx="660" cy="80" rx="490" ry="510" fill="url(#light)"/>
+  <ellipse cx="-70" cy="610" rx="490" ry="410" fill="url(#light)" opacity=".55"/>
+  <path fill="url(#grid)" d="M0 0h720v900H0z"/>
+  <g transform="translate(360 450)">
+    <g stroke="white" stroke-opacity=".55" stroke-width="1.2">
+      <path d="M-430-126-256-28 256 260 416 170M440-132 256-28-256 260-384 188"/>
+      <path d="M-256-144V144M256-144V144M0-288V288" stroke-dasharray="3 6"/>
+    </g>
+    <use xlink:href="#node" x="-256" y="-28"/>
+    <use xlink:href="#node" x="256" y="-28"/>
+    <use xlink:href="#node" x="128" y="188"/>
+    <use xlink:href="#node" x="-192" y="224"/>
+    <use xlink:href="#square" y="170" fill="#071a9f" filter="url(#blur)" opacity=".8"/>
+    <use xlink:href="#layer" y="110" opacity=".77"/>
+    <use xlink:href="#square" y="64" fill="#0023ca" filter="url(#blur)" opacity=".78"/>
+    <use xlink:href="#layer"/>
+    <use xlink:href="#square" y="-51" fill="#0637d9" filter="url(#blur)" opacity=".66"/>
+    <use xlink:href="#layer" y="-110"/>
+    <g transform="translate(0 -110) scale(1 .5625) rotate(45) translate(-96 -96) scale(8)">
+      <path d="M15 6v12a3 3 0 1 0 3-3H6a3 3 0 1 0 3 3V6a3 3 0 1 0-3 3h12a3 3 0 1 0-3-3" stroke="white" stroke-width="2.25"/>
+    </g>
+  </g>
+</svg>

@@ -32,6 +32,21 @@ func newServer(t *testing.T, h http.HandlerFunc) (*httptest.Server, *Client) {
 	return srv, cli
 }
 
+func TestRefreshOutagePreservesSession(t *testing.T) {
+	_, cli := newServer(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/api/v1/auth/refresh" {
+			w.WriteHeader(http.StatusServiceUnavailable)
+			return
+		}
+		w.WriteHeader(http.StatusUnauthorized)
+	})
+	cli.cfg.RefreshToken = "refresh"
+	err := cli.Do(t.Context(), "GET", "/api/v1/profile", nil, nil, nil)
+	if err == nil || cli.cfg.AccessToken != "test-token" || cli.cfg.RefreshToken != "refresh" {
+		t.Fatalf("refresh outage should return an error and preserve the session")
+	}
+}
+
 func TestDoSuccess(t *testing.T) {
 	_, cli := newServer(t, func(w http.ResponseWriter, r *http.Request) {
 		if got := r.Header.Get("Authorization"); got != "Bearer test-token" {
