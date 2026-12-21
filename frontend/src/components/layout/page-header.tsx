@@ -22,7 +22,7 @@ export function PageHeader({ fixed, children }: PageHeaderProps) {
   return (
     <Header fixed={fixed}>
       {children}
-      <div className='ms-auto flex items-center gap-1 sm:gap-2'>
+      <div className='ms-auto flex items-center gap-0.5 sm:gap-1'>
         <Search />
         <ThemeSwitch />
         <ConfigDrawer />

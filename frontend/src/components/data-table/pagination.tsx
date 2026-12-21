@@ -29,16 +29,9 @@ export function DataTablePagination<TData>({
   const pageNumbers = getPageNumbers(currentPage, totalPages)
 
   return (
-    <div
-      className={cn(
-        'flex items-center justify-between overflow-clip px-2',
-        '@max-2xl/main:flex-col-reverse @max-2xl/main:gap-4',
-        className
-      )}
-      style={{ overflowClipMargin: 1 }}
-    >
+    <div className={cn('flex items-center justify-between gap-3', className)}>
       <div className='flex w-full items-center justify-between'>
-        <div className='flex w-[100px] items-center justify-center text-sm font-medium @2xl/main:hidden'>
+        <div className='text-muted-foreground text-sm whitespace-nowrap @3xl/main:hidden'>
           第 {currentPage} / {Math.max(totalPages, 1)} 页
         </div>
         <div className='flex items-center gap-2 @max-2xl/main:flex-row-reverse'>
@@ -48,7 +41,7 @@ export function DataTablePagination<TData>({
               table.setPageSize(Number(value))
             }}
           >
-            <SelectTrigger className='h-8 w-[70px]'>
+            <SelectTrigger className='h-8 w-[70px]' aria-label='每页条数'>
               <SelectValue placeholder={table.getState().pagination.pageSize} />
             </SelectTrigger>
             <SelectContent side='top'>
@@ -59,15 +52,15 @@ export function DataTablePagination<TData>({
               ))}
             </SelectContent>
           </Select>
-          <p className='hidden text-sm font-medium sm:block'>条 / 页</p>
+          <p className='hidden text-sm font-medium @lg/main:block'>条 / 页</p>
         </div>
       </div>
 
       <div className='flex items-center sm:space-x-6 lg:space-x-8'>
-        <div className='flex w-[100px] items-center justify-center text-sm font-medium @max-3xl/main:hidden'>
+        <div className='flex w-28 items-center justify-center text-sm font-medium @max-3xl/main:hidden'>
           第 {currentPage} / {Math.max(totalPages, 1)} 页
         </div>
-        <div className='flex items-center space-x-2'>
+        <div className='flex items-center gap-2'>
           <Button
             variant='outline'
             className='size-8 p-0 @max-md/main:hidden'
@@ -89,11 +82,15 @@ export function DataTablePagination<TData>({
 
           {/* Page number buttons */}
           {pageNumbers.map((pageNumber, index) => (
-            <div key={`${pageNumber}-${index}`} className='flex items-center'>
+            <div
+              key={`${pageNumber}-${index}`}
+              className='hidden items-center @3xl/main:flex'
+            >
               {pageNumber === '...' ? (
                 <span className='text-muted-foreground px-1 text-sm'>...</span>
               ) : (
                 <Button
+                  aria-current={currentPage === pageNumber ? 'page' : undefined}
                   variant={currentPage === pageNumber ? 'default' : 'outline'}
                   className='size-8 p-0'
                   onClick={() => table.setPageIndex((pageNumber as number) - 1)}

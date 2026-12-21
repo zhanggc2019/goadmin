@@ -17,9 +17,8 @@ export function RolesPrimaryButtons() {
   return (
     <div className='flex space-x-2'>
       {canAdd && (
-        <Button onClick={handleCreateClick} className='space-x-1'>
-          创建角色
-          <Plus className='ml-1 h-4 w-4' />
+        <Button onClick={handleCreateClick}>
+          <Plus /> 创建角色
         </Button>
       )}
     </div>

@@ -1,6 +1,7 @@
 import { getRouteApi } from '@tanstack/react-router'
 import { Main } from '@/components/layout/main'
 import { PageHeader } from '@/components/layout/page-header'
+import { PageHeading } from '@/components/layout/page-heading'
 import { RolesDialogs } from './components/roles-dialogs'
 import { RolesPrimaryButtons } from './components/roles-primary-buttons'
 import { RolesProvider } from './components/roles-provider'
@@ -16,16 +17,10 @@ export function Roles() {
     <RolesProvider>
       <PageHeader fixed />
 
-      <Main className='flex flex-1 flex-col gap-4 sm:gap-6'>
-        <div className='flex flex-wrap items-end justify-between gap-2'>
-          <div>
-            <h2 className='text-2xl font-semibold tracking-tight'>角色管理</h2>
-            <p className='text-muted-foreground mt-1 text-sm'>
-              管理用户角色和跨租户权限。
-            </p>
-          </div>
+      <Main className='flex flex-1 flex-col gap-5 lg:gap-6'>
+        <PageHeading title='角色管理' description='为角色分配菜单和操作权限。'>
           <RolesPrimaryButtons />
-        </div>
+        </PageHeading>
         <RolesTable data={[]} search={search} navigate={navigate} />
       </Main>
 

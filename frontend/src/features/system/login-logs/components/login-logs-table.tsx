@@ -126,7 +126,7 @@ export function LoginLogsTable({
           },
         ]}
       />
-      <div className='bg-card overflow-hidden rounded-xl border shadow-xs'>
+      <div className='bg-card overflow-hidden rounded-lg border'>
         <Table>
           <TableHeader>
             {table.getHeaderGroups().map((headerGroup) => (

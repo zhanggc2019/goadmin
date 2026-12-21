@@ -11,17 +11,13 @@ export function UsersPrimaryButtons() {
   return (
     <div className='flex gap-2'>
       {hasPermission(PERMISSIONS.SYSTEM.USER.INVITE) && (
-        <Button
-          variant='outline'
-          className='space-x-1'
-          onClick={() => setOpen('invite')}
-        >
-          <span>邀请用户</span> <MailPlus size={18} />
+        <Button variant='outline' onClick={() => setOpen('invite')}>
+          <MailPlus /> <span>邀请用户</span>
         </Button>
       )}
       {hasPermission(PERMISSIONS.SYSTEM.USER.ADD) && (
-        <Button className='space-x-1' onClick={() => setOpen('add')}>
-          <span>添加用户</span> <UserPlus size={18} />
+        <Button onClick={() => setOpen('add')}>
+          <UserPlus /> <span>添加用户</span>
         </Button>
       )}
     </div>

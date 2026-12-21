@@ -1,5 +1,5 @@
 import { Link } from '@tanstack/react-router'
-import { BadgeCheck, ChevronsUpDown, LogOut } from 'lucide-react'
+import { BadgeCheck, EllipsisVertical, LogOut } from 'lucide-react'
 import { useAuthStore } from '@/stores/auth-store'
 import useDialogState from '@/hooks/use-dialog-state'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
@@ -57,19 +57,24 @@ export function NavUser({ user: propUser }: NavUserProps) {
               render={
                 <SidebarMenuButton
                   size='lg'
-                  className='data-popup-open:bg-sidebar-accent data-popup-open:text-sidebar-accent-foreground'
+                  className='data-popup-open:bg-sidebar-accent data-popup-open:text-sidebar-accent-foreground group-data-[collapsible=icon]:mx-auto group-data-[collapsible=icon]:p-0!'
                 >
-                  <Avatar className='h-8 w-8 rounded-lg'>
-                    <AvatarImage src={user?.avatar} alt={user?.name} />
-                    <AvatarFallback className='rounded-lg'>
+                  <Avatar className='size-8'>
+                    <AvatarImage
+                      src={user?.avatar || undefined}
+                      alt={user?.name}
+                    />
+                    <AvatarFallback className='bg-secondary text-sm font-medium'>
                       {user?.name ? user.name.charAt(0).toUpperCase() : 'A'}
                     </AvatarFallback>
                   </Avatar>
                   <div className='grid flex-1 text-start text-sm leading-tight'>
-                    <span className='truncate font-semibold'>{user?.name}</span>
-                    <span className='truncate text-xs'>{user?.email}</span>
+                    <span className='truncate font-medium'>{user?.name}</span>
+                    <span className='text-muted-foreground truncate text-xs'>
+                      {user?.email}
+                    </span>
                   </div>
-                  <ChevronsUpDown className='ms-auto size-4' />
+                  <EllipsisVertical className='ms-auto size-4' />
                 </SidebarMenuButton>
               }
             />
@@ -81,15 +86,20 @@ export function NavUser({ user: propUser }: NavUserProps) {
             >
               <DropdownMenuLabel className='p-0 font-normal'>
                 <div className='flex items-center gap-2 px-1 py-1.5 text-start text-sm'>
-                  <Avatar className='h-8 w-8 rounded-lg'>
-                    <AvatarImage src={user?.avatar} alt={user?.name} />
-                    <AvatarFallback className='rounded-lg'>
+                  <Avatar className='size-8'>
+                    <AvatarImage
+                      src={user?.avatar || undefined}
+                      alt={user?.name}
+                    />
+                    <AvatarFallback className='bg-secondary text-sm font-medium'>
                       {user?.name ? user.name.charAt(0).toUpperCase() : 'A'}
                     </AvatarFallback>
                   </Avatar>
                   <div className='grid flex-1 text-start text-sm leading-tight'>
-                    <span className='truncate font-semibold'>{user?.name}</span>
-                    <span className='truncate text-xs'>{user?.email}</span>
+                    <span className='truncate font-medium'>{user?.name}</span>
+                    <span className='text-muted-foreground truncate text-xs'>
+                      {user?.email}
+                    </span>
                   </div>
                 </div>
               </DropdownMenuLabel>

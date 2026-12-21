@@ -249,7 +249,7 @@ export function RolesTable(_props: RolesTableProps) {
         </div>
       </div>
 
-      <div className='bg-card overflow-hidden rounded-xl border shadow-xs'>
+      <div className='bg-card overflow-hidden rounded-lg border'>
         <Table>
           <TableHeader>
             {table.getHeaderGroups().map((headerGroup) => (

@@ -3,6 +3,7 @@ import type { NavigateFn } from '@/hooks/use-table-url-state'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Main } from '@/components/layout/main'
 import { PageHeader } from '@/components/layout/page-header'
+import { PageHeading } from '@/components/layout/page-heading'
 import { UsersDialogs } from './components/users-dialogs'
 import { UsersPrimaryButtons } from './components/users-primary-buttons'
 import { UsersProvider } from './components/users-provider'
@@ -36,16 +37,13 @@ export function Users() {
     <UsersProvider>
       <PageHeader fixed />
 
-      <Main className='flex flex-1 flex-col gap-4 sm:gap-6'>
-        <div className='flex flex-wrap items-end justify-between gap-2'>
-          <div>
-            <h2 className='text-2xl font-semibold tracking-tight'>用户列表</h2>
-            <p className='text-muted-foreground mt-1 text-sm'>
-              在此管理您的用户及其角色。
-            </p>
-          </div>
+      <Main className='flex flex-1 flex-col gap-5 lg:gap-6'>
+        <PageHeading
+          title='用户管理'
+          description='管理用户账号、状态和角色分配。'
+        >
           <UsersPrimaryButtons />
-        </div>
+        </PageHeading>
         {isLoading ? (
           <div className='space-y-4'>
             <div className='flex items-center justify-between'>

@@ -32,14 +32,13 @@ function NavEntry({ item, depth = 0 }: { item: Group; depth?: number }) {
   const Icon = getIconByName(item.icon ?? '') ?? Layers
   const label = (
     <>
-      {createElement(Icon, { className: 'size-[17px]' })}
+      {createElement(Icon, { className: 'size-4' })}
       <span className='truncate'>{item.title}</span>
       {item.badge && <Badge variant='secondary'>{item.badge}</Badge>}
       {item.is_frame && <ExternalLink className='ms-auto size-3' />}
     </>
   )
-  const style =
-    'h-10 gap-3 px-3 rounded-lg group-data-[collapsible=icon]:mx-auto'
+  const style = 'h-9 gap-2.5 group-data-[collapsible=icon]:mx-auto'
   if (!item.items?.length) {
     if (!item.url) return null
     const url = String(item.url)
@@ -113,14 +112,24 @@ function NavEntry({ item, depth = 0 }: { item: Group; depth?: number }) {
     <Collapsible defaultOpen={active || depth === 0}>
       <CollapsibleTrigger
         render={
-          <SidebarMenuButton className={style + ' group/folder font-medium'}>
-            {label}
+          <SidebarMenuButton
+            className={
+              style +
+              ' group/folder font-medium' +
+              (depth === 0 ? ' text-muted-foreground mt-3 text-xs' : '')
+            }
+          >
+            {depth === 0 ? (
+              <span className='truncate'>{item.title}</span>
+            ) : (
+              label
+            )}
             <ChevronRight className='ms-auto transition-transform group-aria-expanded/folder:rotate-90' />
           </SidebarMenuButton>
         }
       />
       <CollapsibleContent className='CollapsibleContent'>
-        <SidebarMenu className='mt-1 ps-4'>
+        <SidebarMenu className={depth === 0 ? 'mt-1' : 'mt-1 border-s ps-3'}>
           {item.items.map((child) => (
             <SidebarMenuItem key={child.title}>
               <NavEntry item={child} depth={depth + 1} />

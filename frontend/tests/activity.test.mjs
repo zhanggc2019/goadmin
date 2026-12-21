@@ -14,6 +14,10 @@ const server = await createServer({
 })
 after(() => server.close())
 
+const { summarizeActivity } = await server.ssrLoadModule(
+  '/src/features/dashboard/summary.ts'
+)
+
 const { navigationLinks } = await server.ssrLoadModule('/src/lib/navigation.ts')
 const { BackendMenuAdapter } = await server.ssrLoadModule(
   '/src/lib/backend-menu-adapter.ts'
@@ -93,4 +97,35 @@ test('the locked UI dependency graph stays on Base UI', async () => {
   )
   assert.match(lock, /@base-ui\/react@/)
   assert.doesNotMatch(lock, /@radix-ui\/|\bcmdk@|\bradix-ui@/)
+})
+
+test('dashboard cards and trend use the same UTC window, including quiet days', () => {
+  const days = Array.from({ length: 30 }, (_, i) => ({
+    day: '2026-11-' + String(i + 1).padStart(2, '0'),
+    total: i === 29 ? 7 : i === 16 ? 21 : i === 0 ? 2 : 0,
+    audited: i === 29 ? 2 : 0,
+    denied: 0,
+    failed: 0,
+  }))
+  for (const [period, total] of [
+    [7, 7],
+    [14, 28],
+    [30, 30],
+  ]) {
+    const summary = summarizeActivity(days, period)
+    assert.deepEqual(summary.days, days.slice(-period))
+    assert.deepEqual(summary.metric('total'), {
+      total,
+      today: 7,
+      average: total / period,
+    })
+    assert.equal(summary.metric('audited').total, 2)
+  }
+})
+test('empty dashboard does not show invalid numbers', () => {
+  assert.deepEqual(summarizeActivity([], 7).metric('failed'), {
+    total: 0,
+    today: 0,
+    average: 0,
+  })
 })

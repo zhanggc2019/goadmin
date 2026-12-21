@@ -37,8 +37,8 @@ export function LogsPrimaryButtons() {
 
   return (
     <div className='flex gap-2'>
-      <Button variant='outline' className='space-x-1' onClick={handleRefresh}>
-        <span>刷新</span> <RefreshCw className='h-4 w-4' />
+      <Button variant='outline' onClick={handleRefresh}>
+        <RefreshCw /> <span>刷新</span>
       </Button>
 
       {canCleanLogs && (
@@ -47,10 +47,9 @@ export function LogsPrimaryButtons() {
             render={
               <Button
                 variant='destructive'
-                className='space-x-1'
                 disabled={clearAllMutation.isPending}
               >
-                <span>清空全部</span> <Trash2 className='h-4 w-4' />
+                <Trash2 /> <span>清空全部</span>
               </Button>
             }
           />

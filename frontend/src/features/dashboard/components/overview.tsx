@@ -1,5 +1,12 @@
+import { useState } from 'react'
 import type { ActivityDay } from '@/types/activity-log'
-import { Activity, ShieldCheck, TriangleAlert, ShieldOff } from 'lucide-react'
+import {
+  Activity,
+  ShieldCheck,
+  TriangleAlert,
+  ShieldOff,
+  ChartArea,
+} from 'lucide-react'
 import {
   Area,
   AreaChart,
@@ -9,181 +16,213 @@ import {
   XAxis,
   YAxis,
 } from 'recharts'
-import { cn } from '@/lib/utils'
-import { Card } from '@/components/ui/card'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import {
+  Card,
+  CardHeader,
+  CardDescription,
+  CardTitle,
+  CardFooter,
+  CardContent,
+  CardAction,
+} from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useActivitySummary } from '@/features/system/activity-logs/use-activity'
+import { summarizeActivity } from '../summary'
 
 const metrics = [
-  ['total', '操作总数', Activity, 'bg-secondary text-primary'],
-  [
-    'audited',
-    '审计事件',
-    ShieldCheck,
-    'bg-violet-500/10 text-violet-600 dark:text-violet-300',
-  ],
-  [
-    'failed',
-    '失败请求',
-    TriangleAlert,
-    'bg-orange-500/10 text-orange-600 dark:text-orange-300',
-  ],
-  [
-    'denied',
-    '访问拒绝',
-    ShieldOff,
-    'bg-rose-500/10 text-rose-600 dark:text-rose-300',
-  ],
+  ['total', '操作总数', Activity],
+  ['audited', '审计事件', ShieldCheck],
+  ['failed', '失败请求', TriangleAlert],
+  ['denied', '访问拒绝', ShieldOff],
+] as const
+const series = [
+  { key: 'total', label: '全部操作', color: 'var(--chart-1)' },
+  { key: 'audited', label: '审计事件', color: 'var(--chart-2)' },
 ] as const
 
 function Trend({ days }: { days: ActivityDay[] }) {
+  if (!days.some((day) => day.total)) {
+    return (
+      <div className='text-muted-foreground flex h-full flex-col items-center justify-center gap-3 text-sm'>
+        <ChartArea className='size-7' strokeWidth={1.5} />
+        所选时段内暂无操作
+      </div>
+    )
+  }
   return (
-    <Card className='min-w-0 gap-4 p-5 shadow-xs lg:col-span-2'>
-      <div className='flex flex-wrap items-center justify-between gap-2'>
-        <div>
-          <h2 className='font-semibold'>操作趋势</h2>
-          <p className='text-muted-foreground mt-1 text-xs'>
-            按 UTC 自然日统计
-          </p>
-        </div>
-        <div className='text-muted-foreground flex gap-4 text-xs'>
-          <span className='flex items-center gap-1.5'>
-            <i className='bg-chart-1 size-2 rounded-full' />
-            全部操作
-          </span>
-          <span className='flex items-center gap-1.5'>
-            <i className='bg-chart-2 size-2 rounded-full' />
-            审计事件
-          </span>
-        </div>
-      </div>
-      <div className='relative min-h-56 flex-1 text-xs'>
-        <ResponsiveContainer
-          width='100%'
-          height='100%'
-          className='absolute! inset-0'
-        >
-          <AreaChart
-            data={days}
-            margin={{ top: 12, right: 12, bottom: 0, left: 0 }}
-          >
-            <defs>
-              <linearGradient id='activityFill' x1='0' x2='0' y1='0' y2='1'>
-                <stop
-                  offset='0%'
-                  stopColor='var(--chart-1)'
-                  stopOpacity={0.23}
-                />
-                <stop
-                  offset='100%'
-                  stopColor='var(--chart-1)'
-                  stopOpacity={0.01}
-                />
-              </linearGradient>
-            </defs>
-            <CartesianGrid
-              vertical={false}
-              stroke='var(--border)'
-              strokeDasharray='4 4'
-            />
-            <XAxis
-              dataKey='day'
-              tickFormatter={(value) =>
-                String(value).slice(5).replace('-', '/')
-              }
-              minTickGap={20}
-              axisLine={false}
-              tickLine={false}
-              tickMargin={10}
-              stroke='var(--muted-foreground)'
-            />
-            <YAxis
-              axisLine={false}
-              tickLine={false}
-              allowDecimals={false}
-              width={36}
-              tickMargin={10}
-              stroke='var(--muted-foreground)'
-            />
-            <Tooltip
-              contentStyle={{
-                background: 'var(--popover)',
-                border: '1px solid var(--border)',
-                borderRadius: 10,
-              }}
-            />
-            <Area
-              type='monotone'
-              dataKey='total'
-              name='全部操作'
-              stroke='var(--chart-1)'
-              strokeWidth={2.5}
-              fill='url(#activityFill)'
-              isAnimationActive={false}
-            />
-            <Area
-              type='monotone'
-              dataKey='audited'
-              name='审计事件'
-              stroke='var(--chart-2)'
-              strokeWidth={2}
-              strokeDasharray='5 4'
-              fill='none'
-              isAnimationActive={false}
-            />
-          </AreaChart>
-        </ResponsiveContainer>
-        {!days.some((d) => d.total) && (
-          <span className='text-muted-foreground absolute inset-0 grid place-items-center'>
-            所选时段内暂无操作
-          </span>
-        )}
-      </div>
-    </Card>
+    <ResponsiveContainer width='100%' height='100%'>
+      <AreaChart
+        data={days}
+        margin={{ top: 10, right: 18, bottom: 0, left: 0 }}
+      >
+        <defs>
+          {series.map(({ key, color }) => (
+            <linearGradient
+              key={key}
+              id={key + 'Fill'}
+              x1='0'
+              x2='0'
+              y1='0'
+              y2='1'
+            >
+              <stop offset='0%' stopColor={color} stopOpacity={0.35} />
+              <stop offset='100%' stopColor={color} stopOpacity={0.025} />
+            </linearGradient>
+          ))}
+        </defs>
+        <CartesianGrid vertical={false} stroke='var(--border)' />
+        <XAxis
+          dataKey='day'
+          tickFormatter={(value) => String(value).slice(5).replace('-', '/')}
+          minTickGap={28}
+          axisLine={false}
+          tickLine={false}
+          tickMargin={10}
+          stroke='var(--muted-foreground)'
+        />
+        <YAxis
+          axisLine={false}
+          tickLine={false}
+          allowDecimals={false}
+          width='auto'
+          tickMargin={10}
+          stroke='var(--muted-foreground)'
+        />
+        <Tooltip
+          cursor={{ stroke: 'var(--muted-foreground)', strokeDasharray: '3 3' }}
+          contentStyle={{
+            background: 'var(--popover)',
+            border: '1px solid var(--border)',
+            borderRadius: 8,
+            boxShadow: 'var(--shadow-sm)',
+          }}
+          labelStyle={{ fontWeight: 500, marginBottom: 4 }}
+        />
+        {series.map(({ key, label, color }) => (
+          <Area
+            key={key}
+            type='monotone'
+            dataKey={key}
+            name={label}
+            stroke={color}
+            strokeWidth={2}
+            fill={'url(#' + key + 'Fill)'}
+            isAnimationActive={false}
+          />
+        ))}
+      </AreaChart>
+    </ResponsiveContainer>
   )
 }
 
-export function Overview({ period }: { period: number }) {
+export function Overview() {
+  const [period, setPeriod] = useState(30)
   const { data, isLoading, isError } = useActivitySummary()
-  if (isLoading) return <Skeleton className='h-96 lg:col-span-3' />
+  if (isLoading)
+    return (
+      <div className='grid grid-cols-2 gap-4 @4xl/main:grid-cols-4' aria-busy>
+        {metrics.map(([key]) => (
+          <Skeleton key={key} className='h-40 rounded-xl' />
+        ))}
+        <Skeleton className='col-span-full h-80 rounded-xl' />
+      </div>
+    )
   if (isError || !data)
     return (
-      <Card className='text-muted-foreground justify-center p-6 text-sm lg:col-span-2'>
+      <Card className='text-muted-foreground items-center text-sm' role='alert'>
         活动统计加载失败，请刷新重试。
       </Card>
     )
-  const days = data.slice(-period)
+  const { days, metric } = summarizeActivity(data, period)
   return (
     <>
-      <div className='grid grid-cols-2 gap-3 lg:col-span-3 lg:grid-cols-4 lg:gap-5'>
-        {metrics.map(([key, label, Icon, tint]) => {
-          const count = days.reduce((n, day) => n + day[key], 0)
+      <section
+        className='grid grid-cols-2 gap-3 @lg/main:gap-4 @4xl/main:grid-cols-4'
+        aria-label={'近 ' + period + ' 天统计'}
+      >
+        {metrics.map(([key, label, Icon]) => {
+          const { total, today, average } = metric(key)
           return (
-            <Card key={key} className='gap-2 p-4 shadow-xs md:px-5'>
-              <div className='text-muted-foreground flex items-center justify-between gap-1 text-sm'>
-                {label}
-                <div
-                  className={cn(
-                    'grid size-8 place-items-center rounded-lg',
-                    tint
-                  )}
+            <Card
+              key={key}
+              className='from-primary/[0.035] to-card dark:bg-card min-w-0 gap-4 bg-linear-to-t py-4 shadow-xs @lg/main:py-5 dark:bg-none'
+            >
+              <CardHeader className='gap-2 px-4 @lg/main:px-5'>
+                <CardDescription className='text-[13px] @lg/main:text-sm'>
+                  {label}
+                  <span className='text-muted-foreground/80 ms-1.5 hidden text-xs @4xl/main:inline'>
+                    · {period} 天
+                  </span>
+                </CardDescription>
+                <CardAction>
+                  <Icon className='text-muted-foreground size-4' />
+                </CardAction>
+                <CardTitle className='col-span-full text-2xl tracking-tight break-all tabular-nums @lg/main:text-3xl'>
+                  {total.toLocaleString()}
+                </CardTitle>
+              </CardHeader>
+              <CardFooter className='text-muted-foreground flex flex-wrap gap-x-2 gap-y-1 px-4 text-xs tabular-nums @lg/main:px-5'>
+                <Badge
+                  variant='outline'
+                  className='bg-background/60 rounded-full px-2'
                 >
-                  <Icon className='size-[17px]' />
-                </div>
-              </div>
-              <div className='flex flex-wrap items-baseline gap-x-3 gap-y-1'>
-                <strong className='text-3xl font-semibold tracking-tight tabular-nums'>
-                  {count.toLocaleString()}
-                </strong>
-                <span className='text-muted-foreground text-xs'>
-                  今日 {days[days.length - 1]?.[key] ?? 0}
+                  今日 {today.toLocaleString()}
+                </Badge>
+                <span>
+                  日均{' '}
+                  {average.toLocaleString('zh-CN', {
+                    maximumFractionDigits: 1,
+                  })}
                 </span>
-              </div>
+              </CardFooter>
             </Card>
           )
         })}
-      </div>
-      <Trend days={days} />
+      </section>
+      <Card className='min-w-0 gap-4 py-5 shadow-xs'>
+        <CardHeader className='flex flex-wrap items-center justify-between gap-3 px-4 @lg/main:px-5'>
+          <div className='space-y-1.5'>
+            <CardTitle>操作趋势</CardTitle>
+            <CardDescription className='text-xs @lg/main:text-sm'>
+              近 {period} 天的操作与审计事件 · UTC
+            </CardDescription>
+          </div>
+          <div
+            className='inline-flex rounded-lg border p-0.5 shadow-xs'
+            role='group'
+            aria-label='统计周期'
+          >
+            {[7, 14, 30].map((value) => (
+              <Button
+                key={value}
+                size='sm'
+                variant='ghost'
+                className='aria-pressed:bg-muted h-7 px-3 text-xs'
+                aria-pressed={period === value}
+                onClick={() => setPeriod(value)}
+              >
+                近 {value} 天
+              </Button>
+            ))}
+          </div>
+        </CardHeader>
+        <CardContent className='h-52 min-w-0 px-2 text-xs @lg/main:h-60 @lg/main:px-4'>
+          <Trend days={days} />
+        </CardContent>
+        <CardFooter className='justify-center gap-5 text-xs'>
+          {series.map(({ key, label, color }) => (
+            <span key={key} className='flex items-center gap-1.5'>
+              <i
+                className='size-2.5 rounded-[3px]'
+                style={{ background: color }}
+              />
+              {label}
+            </span>
+          ))}
+        </CardFooter>
+      </Card>
     </>
   )
 }

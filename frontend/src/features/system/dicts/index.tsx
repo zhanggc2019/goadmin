@@ -3,6 +3,7 @@ import type { NavigateFn } from '@/hooks/use-table-url-state'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Main } from '@/components/layout/main'
 import { PageHeader } from '@/components/layout/page-header'
+import { PageHeading } from '@/components/layout/page-heading'
 import { DictTypesTable } from './components/dict-types-table'
 import { DictsDialogs } from './components/dicts-dialogs'
 import { DictsPrimaryButtons } from './components/dicts-primary-buttons'
@@ -32,16 +33,10 @@ export function Dicts() {
     <DictsProvider>
       <PageHeader fixed />
 
-      <Main className='flex flex-1 flex-col gap-4 sm:gap-6'>
-        <div className='flex flex-wrap items-end justify-between gap-2'>
-          <div>
-            <h2 className='text-2xl font-semibold tracking-tight'>字典管理</h2>
-            <p className='text-muted-foreground mt-1 text-sm'>
-              管理系统字典类型和字典项，配置业务数据字典。
-            </p>
-          </div>
+      <Main className='flex flex-1 flex-col gap-5 lg:gap-6'>
+        <PageHeading title='字典管理' description='维护字典类型和业务选项。'>
           <DictsPrimaryButtons />
-        </div>
+        </PageHeading>
 
         {isLoading ? (
           <div className='space-y-4'>

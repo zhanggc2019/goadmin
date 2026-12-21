@@ -111,7 +111,7 @@ export function ItemsTable(_props: ItemsTableProps) {
 
   return (
     <div className='space-y-4'>
-      <div className='bg-card rounded-xl border shadow-xs'>
+      <div className='bg-card rounded-lg border'>
         <Table>
           <TableHeader>
             <TableRow>

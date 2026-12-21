@@ -19,14 +19,14 @@ export function Search({
       aria-label={placeholder}
       variant='ghost'
       className={cn(
-        'text-muted-foreground sm:bg-workspace size-9 px-2 font-normal sm:me-2 sm:h-9 sm:w-52 sm:justify-start sm:border',
+        'text-muted-foreground size-9 px-2 font-normal sm:me-1 sm:h-8 sm:w-48 sm:justify-start sm:border sm:shadow-xs',
         className
       )}
       onClick={() => setOpen(true)}
     >
       <SearchIcon />
       <span className='hidden sm:inline'>{placeholder}</span>
-      <kbd className='bg-background ms-auto hidden rounded border px-1.5 font-sans text-[11px] sm:inline'>
+      <kbd className='bg-muted ms-auto hidden rounded px-1.5 font-sans text-[11px] sm:inline'>
         {mac ? '⌘ K' : 'Ctrl K'}
       </kbd>
     </Button>

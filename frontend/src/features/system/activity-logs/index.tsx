@@ -31,6 +31,7 @@ import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { DataTablePagination } from '@/components/data-table'
 import { Main } from '@/components/layout/main'
 import { PageHeader } from '@/components/layout/page-header'
+import { PageHeading } from '@/components/layout/page-heading'
 import { columns } from './columns'
 import { Details } from './details'
 import { eventLabel, resultLabel } from './labels'
@@ -96,18 +97,11 @@ export function ActivityLogs() {
   return (
     <>
       <PageHeader fixed />
-      <Main className='space-y-5'>
-        <div className='flex flex-wrap items-center justify-between gap-3'>
-          <div>
-            <h1 className='text-2xl font-semibold tracking-tight'>
-              操作与审计
-            </h1>
-            <p className='text-muted-foreground mt-1 text-sm'>
-              记录写操作、MCP
-              查询和异常请求。审计事件涵盖权限变更、删除、访问拒绝、服务异常及
-              MCP 调用。
-            </p>
-          </div>
+      <Main className='flex flex-1 flex-col gap-5 lg:gap-6'>
+        <PageHeading
+          title='操作与审计'
+          description='查看写操作、异常请求和 MCP 调用。切换到审计事件，可筛选权限变更、删除和访问拒绝等记录。'
+        >
           <Button
             variant='outline'
             disabled={query.isFetching}
@@ -116,9 +110,9 @@ export function ActivityLogs() {
             <RefreshCw className={query.isFetching ? 'animate-spin' : ''} />
             刷新
           </Button>
-        </div>
-        <section className='bg-card rounded-xl border shadow-xs'>
-          <div className='flex flex-wrap items-center justify-between gap-3 px-4 pt-4'>
+        </PageHeading>
+        <section className='space-y-4'>
+          <div className='flex flex-wrap items-center justify-between gap-3'>
             <Tabs
               value={search.audit ? 'audit' : 'all'}
               onValueChange={(v) =>
@@ -139,7 +133,7 @@ export function ActivityLogs() {
           </div>
           <form
             key={JSON.stringify(search)}
-            className='flex flex-wrap items-center gap-2 p-4'
+            className='flex flex-wrap items-center gap-2'
             onSubmit={(e) => {
               e.preventDefault()
               const data = Object.fromEntries(new FormData(e.currentTarget))
@@ -226,87 +220,92 @@ export function ActivityLogs() {
               重置
             </Button>
           </form>
-          {isMobile && query.data?.list.length ? (
-            <ul className='divide-y border-t'>
-              {query.data.list.map((event) => (
-                <li key={event.id} className='space-y-2 p-4 text-sm'>
-                  <div className='flex items-center justify-between gap-3'>
-                    <span className='truncate font-medium'>
-                      {eventLabel(event)}
-                    </span>
-                    <span
-                      className={
-                        event.status >= 400
-                          ? 'text-destructive'
-                          : 'text-emerald-600'
-                      }
-                    >
-                      {resultLabel(event.status)} · {event.status}
-                    </span>
-                  </div>
-                  <div className='text-muted-foreground flex items-center justify-between text-xs'>
-                    <div className='min-w-0 space-y-1'>
-                      <p className='truncate'>
-                        {event.actor_name || '未认证'} · {event.ip}
-                      </p>
-                      <p>
-                        {format(
-                          new Date(event.occurred_at),
-                          'yyyy-MM-dd HH:mm:ss'
-                        )}
-                        {event.audit ? ' · 审计' : ''}
-                        {event.source === 'mcp' ? ' · MCP' : ''}
-                      </p>
+          <div className='bg-card overflow-hidden rounded-lg border'>
+            {isMobile && query.data?.list.length ? (
+              <ul className='divide-y'>
+                {query.data.list.map((event) => (
+                  <li key={event.id} className='space-y-2 p-4 text-sm'>
+                    <div className='flex items-center justify-between gap-3'>
+                      <span className='truncate font-medium'>
+                        {eventLabel(event)}
+                      </span>
+                      <span
+                        className={
+                          event.status >= 400
+                            ? 'text-destructive'
+                            : 'text-emerald-600'
+                        }
+                      >
+                        {resultLabel(event.status)} · {event.status}
+                      </span>
                     </div>
-                    <Details event={event} />
-                  </div>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <Table>
-              <TableHeader>
-                {table.getHeaderGroups().map((group) => (
-                  <TableRow key={group.id}>
-                    {group.headers.map((h) => (
-                      <TableHead key={h.id}>
-                        {flexRender(h.column.columnDef.header, h.getContext())}
-                      </TableHead>
-                    ))}
-                  </TableRow>
+                    <div className='text-muted-foreground flex items-center justify-between text-xs'>
+                      <div className='min-w-0 space-y-1'>
+                        <p className='truncate'>
+                          {event.actor_name || '未认证'} · {event.ip}
+                        </p>
+                        <p>
+                          {format(
+                            new Date(event.occurred_at),
+                            'yyyy-MM-dd HH:mm:ss'
+                          )}
+                          {event.audit ? ' · 审计' : ''}
+                          {event.source === 'mcp' ? ' · MCP' : ''}
+                        </p>
+                      </div>
+                      <Details event={event} />
+                    </div>
+                  </li>
                 ))}
-              </TableHeader>
-              <TableBody>
-                {table.getRowModel().rows.map((row) => (
-                  <TableRow key={row.original.id}>
-                    {row.getVisibleCells().map((cell) => (
-                      <TableCell key={cell.id}>
-                        {flexRender(
-                          cell.column.columnDef.cell,
-                          cell.getContext()
-                        )}
+              </ul>
+            ) : (
+              <Table>
+                <TableHeader>
+                  {table.getHeaderGroups().map((group) => (
+                    <TableRow key={group.id}>
+                      {group.headers.map((h) => (
+                        <TableHead key={h.id}>
+                          {flexRender(
+                            h.column.columnDef.header,
+                            h.getContext()
+                          )}
+                        </TableHead>
+                      ))}
+                    </TableRow>
+                  ))}
+                </TableHeader>
+                <TableBody>
+                  {table.getRowModel().rows.map((row) => (
+                    <TableRow key={row.original.id}>
+                      {row.getVisibleCells().map((cell) => (
+                        <TableCell key={cell.id}>
+                          {flexRender(
+                            cell.column.columnDef.cell,
+                            cell.getContext()
+                          )}
+                        </TableCell>
+                      ))}
+                    </TableRow>
+                  ))}
+                  {!query.data?.list.length && (
+                    <TableRow>
+                      <TableCell
+                        colSpan={columns.length}
+                        className='text-muted-foreground h-44 text-center'
+                      >
+                        {query.isLoading
+                          ? '正在加载记录…'
+                          : query.isError
+                            ? '加载失败，请刷新重试'
+                            : '暂无匹配的操作记录'}
                       </TableCell>
-                    ))}
-                  </TableRow>
-                ))}
-                {!query.data?.list.length && (
-                  <TableRow>
-                    <TableCell
-                      colSpan={columns.length}
-                      className='text-muted-foreground h-44 text-center'
-                    >
-                      {query.isLoading
-                        ? '正在加载记录…'
-                        : query.isError
-                          ? '加载失败，请刷新重试'
-                          : '暂无匹配的操作记录'}
-                    </TableCell>
-                  </TableRow>
-                )}
-              </TableBody>
-            </Table>
-          )}
-          <DataTablePagination table={table} className='border-t p-4' />
+                    </TableRow>
+                  )}
+                </TableBody>
+              </Table>
+            )}
+          </div>
+          <DataTablePagination table={table} />
         </section>
       </Main>
     </>

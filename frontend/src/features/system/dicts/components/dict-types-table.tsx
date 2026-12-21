@@ -121,7 +121,7 @@ export function DictTypesTable({
       {selectedDictTypes.length > 0 && (
         <DataTableBulkActions selectedDictTypes={selectedDictTypes} />
       )}
-      <div className='bg-card rounded-xl border shadow-xs'>
+      <div className='bg-card rounded-lg border'>
         <Table>
           <TableHeader>
             {table.getHeaderGroups().map((headerGroup) => (

@@ -14,7 +14,7 @@ export function Main({ fixed, className, fluid, ...props }: MainProps) {
       tabIndex={-1}
       data-layout={fixed ? 'fixed' : 'auto'}
       className={cn(
-        '@container/main min-w-0 px-4 py-6 md:px-6 lg:p-8',
+        '@container/main min-w-0 p-4 lg:p-6',
 
         fixed && 'flex grow flex-col overflow-hidden',
 

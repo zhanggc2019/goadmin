@@ -21,9 +21,9 @@ export function SignIn() {
 
   return (
     <AuthLayout>
-      <div className='space-y-8'>
-        <div className='space-y-2'>
-          <h1 className='text-3xl font-semibold tracking-tight'>欢迎回来</h1>
+      <div className='space-y-6'>
+        <div className='space-y-1.5 text-center'>
+          <h1 className='text-2xl font-semibold tracking-tight'>欢迎回来</h1>
           <p className='text-muted-foreground text-sm'>登录 Shadmin 管理后台</p>
         </div>
         <div>

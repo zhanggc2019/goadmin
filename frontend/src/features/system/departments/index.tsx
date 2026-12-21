@@ -1,5 +1,6 @@
 import { Main } from '@/components/layout/main'
 import { PageHeader } from '@/components/layout/page-header'
+import { PageHeading } from '@/components/layout/page-heading'
 import { DepartmentsDialogs } from './components/departments-dialogs'
 import { DepartmentsPrimaryButtons } from './components/departments-primary-buttons'
 import { DepartmentsProvider } from './components/departments-provider'
@@ -10,16 +11,10 @@ export function Departments() {
     <DepartmentsProvider>
       <PageHeader fixed />
 
-      <Main className='flex flex-1 flex-col gap-4 sm:gap-6'>
-        <div className='flex flex-wrap items-end justify-between gap-2'>
-          <div>
-            <h2 className='text-2xl font-semibold tracking-tight'>部门管理</h2>
-            <p className='text-muted-foreground mt-1 text-sm'>
-              管理组织的部门结构
-            </p>
-          </div>
+      <Main className='flex flex-1 flex-col gap-5 lg:gap-6'>
+        <PageHeading title='部门管理' description='维护组织架构和部门层级。'>
           <DepartmentsPrimaryButtons />
-        </div>
+        </PageHeading>
         <DepartmentsTable />
       </Main>
 

@@ -17,9 +17,8 @@ export function DictsPrimaryButtons() {
   return (
     <div className='flex space-x-2'>
       {canAddType && (
-        <Button onClick={handleCreateTypeClick} className='space-x-1'>
-          创建字典类型
-          <Plus className='ml-1 h-4 w-4' />
+        <Button onClick={handleCreateTypeClick}>
+          <Plus /> 创建字典类型
         </Button>
       )}
     </div>

@@ -16,23 +16,20 @@ export function Header({ className, fixed, children, ...props }: HeaderProps) {
   return (
     <header
       className={cn(
-        'bg-background/95 z-30 flex h-16 shrink-0 items-center gap-3 border-b px-4 backdrop-blur md:px-6',
+        'bg-background/95 z-30 flex h-13 shrink-0 items-center gap-2 rounded-t-[inherit] border-b px-4 backdrop-blur lg:px-6',
         fixed && 'header-fixed peer/header sticky top-0',
         className
       )}
       {...props}
     >
       <SidebarTrigger className='-ms-1' />
-      <Separator
-        orientation='vertical'
-        className='hidden h-5 self-center sm:block'
-      />
+      <Separator orientation='vertical' className='mx-1 h-4 self-center' />
       {current && (
-        <div className='hidden min-w-0 items-center gap-2 text-sm md:flex'>
+        <div className='flex min-w-0 items-center gap-2 text-sm'>
           {current.parents.map((title, i) => (
             <span
               key={i}
-              className='text-muted-foreground flex items-center gap-2'
+              className='text-muted-foreground hidden min-w-0 items-center gap-2 md:flex'
             >
               <span className='truncate'>{title}</span>
               <ChevronRight className='size-3.5' />
@@ -40,6 +37,9 @@ export function Header({ className, fixed, children, ...props }: HeaderProps) {
           ))}
           <span className='truncate font-medium'>{current.title}</span>
         </div>
+      )}
+      {!current && path.startsWith('/settings') && (
+        <span className='truncate text-sm font-medium'>个人设置</span>
       )}
       {children}
     </header>

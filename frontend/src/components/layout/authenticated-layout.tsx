@@ -37,7 +37,7 @@ export function AuthenticatedLayout({ children }: AuthenticatedLayoutProps) {
               'peer-data-[variant=inset]:has-[[data-layout=fixed]]:h-[calc(100svh-(var(--spacing)*4))]',
 
               // Set content container, so we can use container queries
-              '@container/content'
+              'md:peer-data-[variant=inset]:ring-border/70 @container/content md:peer-data-[variant=inset]:ring-1'
             )}
           >
             {children ?? <Outlet />}

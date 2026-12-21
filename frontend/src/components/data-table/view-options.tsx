@@ -24,10 +24,11 @@ export function DataTableViewOptions<TData>({
           <Button
             variant='outline'
             size='sm'
-            className='ms-auto hidden h-8 lg:flex'
+            className='ms-auto h-8'
+            aria-label='显示列'
           >
             <Columns3 className='size-4' />
-            显示列
+            <span className='hidden sm:block'>显示列</span>
           </Button>
         }
       />

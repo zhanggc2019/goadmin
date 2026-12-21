@@ -58,10 +58,10 @@ export function DataTableToolbar<TData>({
     table.getState().columnFilters.length > 0 || table.getState().globalFilter
 
   return (
-    <div className='flex items-center justify-between'>
-      <div className='flex flex-1 flex-wrap items-center gap-2'>
+    <div className='flex items-start justify-between gap-2'>
+      <div className='flex min-w-0 flex-1 flex-wrap items-center gap-2'>
         {searchKey && (
-          <label className='relative max-w-full'>
+          <label className='relative w-full sm:w-60'>
             <Search className='text-muted-foreground pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2' />
             <Input
               type='search'
@@ -69,7 +69,7 @@ export function DataTableToolbar<TData>({
               placeholder={searchPlaceholder}
               value={searchValue}
               onChange={(event) => setSearchValue(event.target.value)}
-              className='bg-background h-9 w-60 max-w-full ps-9'
+              className='bg-background h-8 w-full ps-9'
             />
           </label>
         )}

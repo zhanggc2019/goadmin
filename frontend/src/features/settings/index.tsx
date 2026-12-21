@@ -30,11 +30,9 @@ export function Settings() {
 
       <Main fixed>
         <div className='space-y-0.5'>
-          <h1 className='text-2xl font-bold tracking-tight md:text-3xl'>
-            设置
-          </h1>
-          <p className='text-muted-foreground'>
-            管理您的账户设置和邮件首选项。
+          <h1 className='text-2xl font-semibold tracking-tight'>设置</h1>
+          <p className='text-muted-foreground text-sm'>
+            管理个人资料、账户安全和界面外观。
           </p>
         </div>
         <Separator className='my-4 lg:my-6' />

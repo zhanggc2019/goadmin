@@ -16,9 +16,8 @@ export function MenusPrimaryButtons() {
   return (
     <div className='flex space-x-2'>
       {hasPermission(PERMISSIONS.SYSTEM.MENU.ADD) && (
-        <Button onClick={handleCreateClick} className='space-x-1'>
-          <span>创建菜单</span>
-          <Plus className='ml-1 h-4 w-4' />
+        <Button onClick={handleCreateClick}>
+          <Plus /> <span>创建菜单</span>
         </Button>
       )}
     </div>
