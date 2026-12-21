@@ -8,32 +8,30 @@ import (
 	"strings"
 	"testing"
 
-	_ "github.com/go-sql-driver/mysql"
-	_ "github.com/lib/pq"
+	"gorm.io/gorm"
 
 	"shadmin/domain"
-	"shadmin/ent"
-	"shadmin/ent/role"
-	"shadmin/internal/entdb"
+	"shadmin/internal/database"
+	"shadmin/internal/model"
 )
 
-func newAuthorizationStateTestClient(t *testing.T) *ent.Client {
+func newAuthorizationStateTestClient(t *testing.T) *gorm.DB {
 	t.Helper()
-	var client *ent.Client
+	var client *gorm.DB
 	var err error
 	if external := os.Getenv("SHADMIN_TEST_DB_DSN"); external != "" {
 		driver := os.Getenv("SHADMIN_TEST_DB_DRIVER")
 		resetTestDatabase(t, driver, external)
-		client, err = ent.Open(driver, external)
+		client, err = database.Open(driver, external)
 	} else {
 		name := strings.NewReplacer("/", "_", " ", "_").Replace(t.Name())
-		client, err = entdb.OpenSQLiteClient(fmt.Sprintf("file:%s?mode=memory&cache=shared&_fk=1", name))
+		client, err = database.OpenSQLite(fmt.Sprintf("file:%s?mode=memory&cache=shared", name))
 	}
 	if err != nil {
 		t.Fatalf("open test database: %v", err)
 	}
-	t.Cleanup(func() { _ = client.Close() })
-	if err := client.Schema.Create(context.Background()); err != nil {
+	t.Cleanup(func() { _ = database.Close(client) })
+	if err := database.Migrate(client.WithContext(context.Background())); err != nil {
 		t.Fatalf("create test schema: %v", err)
 	}
 	if err := EnsureAuthorizationState(context.Background(), client); err != nil {
@@ -46,8 +44,8 @@ func TestWithAuthorizationTxCommitsGenerationWithMutation(t *testing.T) {
 	client := newAuthorizationStateTestClient(t)
 	ctx := context.Background()
 
-	err := WithAuthorizationTx(ctx, client, func(ctx context.Context, tx *ent.Tx) error {
-		return tx.Role.Create().SetName("operator").SetStatus("active").Exec(ctx)
+	err := WithAuthorizationTx(ctx, client, func(ctx context.Context, tx *gorm.DB) error {
+		return tx.WithContext(ctx).Create(&model.Role{Name: "operator", Status: "active"}).Error
 	})
 	if err != nil {
 		t.Fatalf("WithAuthorizationTx: %v", err)
@@ -56,7 +54,7 @@ func TestWithAuthorizationTxCommitsGenerationWithMutation(t *testing.T) {
 	if got, err := CurrentAuthorizationGeneration(ctx, client); err != nil || got != 1 {
 		t.Fatalf("generation = %d, err = %v; want 1", got, err)
 	}
-	if exists, err := client.Role.Query().Where(role.Name("operator")).Exist(ctx); err != nil || !exists {
+	if exists, err := exists(client.WithContext(ctx).Model(&model.Role{}).Where("name = ?", "operator")); err != nil || !exists {
 		t.Fatalf("role exists = %v, err = %v; want role committed", exists, err)
 	}
 }
@@ -66,8 +64,8 @@ func TestWithAuthorizationTxRollsBackMutationAndGeneration(t *testing.T) {
 	ctx := context.Background()
 	wantErr := errors.New("rollback")
 
-	err := WithAuthorizationTx(ctx, client, func(ctx context.Context, tx *ent.Tx) error {
-		if err := tx.Role.Create().SetName("operator").SetStatus("active").Exec(ctx); err != nil {
+	err := WithAuthorizationTx(ctx, client, func(ctx context.Context, tx *gorm.DB) error {
+		if err := tx.WithContext(ctx).Create(&model.Role{Name: "operator", Status: "active"}).Error; err != nil {
 			return err
 		}
 		return wantErr
@@ -79,7 +77,7 @@ func TestWithAuthorizationTxRollsBackMutationAndGeneration(t *testing.T) {
 	if got, err := CurrentAuthorizationGeneration(ctx, client); err != nil || got != 0 {
 		t.Fatalf("generation after rollback = %d, err = %v; want 0", got, err)
 	}
-	if exists, err := client.Role.Query().Where(role.Name("operator")).Exist(ctx); err != nil || exists {
+	if exists, err := exists(client.WithContext(ctx).Model(&model.Role{}).Where("name = ?", "operator")); err != nil || exists {
 		t.Fatalf("role exists = %v, err = %v after rollback; want absent", exists, err)
 	}
 }
@@ -88,9 +86,9 @@ func TestNestedAuthorizationChangesShareTransactionAndGenerationBump(t *testing.
 	client := newAuthorizationStateTestClient(t)
 	ctx := context.Background()
 
-	err := WithAuthorizationTx(ctx, client, func(ctx context.Context, tx *ent.Tx) error {
-		return WithAuthorizationTx(ctx, tx.Client(), func(ctx context.Context, nestedTx *ent.Tx) error {
-			return nestedTx.Role.Create().SetName("operator").SetStatus("active").Exec(ctx)
+	err := WithAuthorizationTx(ctx, client, func(ctx context.Context, tx *gorm.DB) error {
+		return WithAuthorizationTx(ctx, tx, func(ctx context.Context, nestedTx *gorm.DB) error {
+			return nestedTx.WithContext(ctx).Create(&model.Role{Name: "operator", Status: "active"}).Error
 		})
 	})
 	if err != nil {
@@ -193,7 +191,7 @@ func TestUserRepositoryProfileRefreshDoesNotBumpAuthorizationGeneration(t *testi
 	assertAuthorizationGeneration(t, ctx, client, 1)
 }
 
-func assertAuthorizationGeneration(t *testing.T, ctx context.Context, client *ent.Client, want int64) {
+func assertAuthorizationGeneration(t *testing.T, ctx context.Context, client *gorm.DB, want int64) {
 	t.Helper()
 	got, err := CurrentAuthorizationGeneration(ctx, client)
 	if err != nil || got != want {

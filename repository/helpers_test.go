@@ -2,9 +2,8 @@ package repository
 
 import (
 	"errors"
+	"strings"
 	"testing"
-
-	"shadmin/ent"
 )
 
 func TestIsUniqueConstraintOn(t *testing.T) {
@@ -23,7 +22,7 @@ func TestIsUniqueConstraintOn(t *testing.T) {
 		{"not null", "NOT NULL constraint failed: dict_items.label", false},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			err := errors.Join(errors.New(tt.message), &ent.ConstraintError{})
+			err := errors.New(tt.message)
 			if got := isUniqueConstraintOn(err, "dict_items.type_id, dict_items.label", "dictitem_type_id_label"); got != tt.want {
 				t.Fatalf("isUniqueConstraintOn(%v) = %v; want %v", err, got, tt.want)
 			}
@@ -32,4 +31,8 @@ func TestIsUniqueConstraintOn(t *testing.T) {
 	if isUniqueConstraintOn(nil, "dict_items.type_id, dict_items.label", "dictitem_type_id_label") {
 		t.Fatal("nil error matched unique constraint")
 	}
+}
+
+func isForeignKeyError(err error) bool {
+	return err != nil && strings.Contains(strings.ToLower(err.Error()), "foreign key")
 }

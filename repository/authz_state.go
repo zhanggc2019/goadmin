@@ -3,115 +3,52 @@ package repository
 import (
 	"context"
 	"fmt"
-	"time"
 
-	"shadmin/ent"
-	"shadmin/ent/authzstate"
+	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
+
 	"shadmin/internal/constants"
+	"shadmin/internal/model"
 )
 
-func EnsureAuthorizationState(ctx context.Context, client *ent.Client) error {
-	exists, err := client.AuthzState.Query().
-		Where(authzstate.ID(constants.AuthorizationStateID)).
-		Exist(ctx)
-	if err != nil {
+func EnsureAuthorizationState(ctx context.Context, client *gorm.DB) error {
+	db := clientFromContext(ctx, client)
+	var n int64
+	if err := db.Model(&model.AuthzState{}).Where("id = ?", constants.AuthorizationStateID).Count(&n).Error; err != nil {
 		return fmt.Errorf("check authorization state: %w", err)
 	}
-	if exists {
+	if n != 0 {
 		return nil
 	}
-
-	_, err = client.AuthzState.Create().
-		SetID(constants.AuthorizationStateID).
-		Save(ctx)
-	if err != nil && ent.IsConstraintError(err) {
-		// Another application instance may have initialized the singleton concurrently.
-		exists, queryErr := client.AuthzState.Query().
-			Where(authzstate.ID(constants.AuthorizationStateID)).
-			Exist(ctx)
-		if queryErr != nil {
-			return fmt.Errorf("verify authorization state after create conflict (%v): %w", err, queryErr)
-		}
-		if exists {
-			return nil
-		}
-	}
-	if err != nil {
-		return fmt.Errorf("create authorization state: %w", err)
-	}
-	return nil
+	return db.Clauses(clause.OnConflict{DoNothing: true}).Create(&model.AuthzState{ID: constants.AuthorizationStateID}).Error
 }
 
-type authorizationTxContextKey struct{}
-
-type authorizationTxState struct {
-	tx               *ent.Tx
-	generationBumped bool
-}
-
-// WithAuthorizationTx 将授权变更与代数推进同事务提交；嵌套调用只推进一次。
-func WithAuthorizationTx(ctx context.Context, client *ent.Client, mutate func(context.Context, *ent.Tx) error) error {
-	return withEntTransaction(ctx, client, func(txCtx context.Context, tx *ent.Tx) error {
-		if err := bumpAuthorizationGenerationOnce(txCtx, tx); err != nil {
-			return err
+// WithAuthorizationTx serializes permission changes on one row and advances
+// its generation exactly once, even inside a larger unit of work.
+func WithAuthorizationTx(ctx context.Context, client *gorm.DB, mutate func(context.Context, *gorm.DB) error) error {
+	return withTransaction(ctx, client, func(ctx context.Context, tx *gorm.DB) error {
+		state := ctx.Value(txKey{}).(*txState)
+		if !state.bumped {
+			if err := BumpAuthorizationGeneration(ctx, tx); err != nil {
+				return err
+			}
+			state.bumped = true
 		}
-		return mutate(txCtx, tx)
+		return mutate(ctx, tx)
 	})
 }
 
-func withEntTransaction(ctx context.Context, client *ent.Client, mutate func(context.Context, *ent.Tx) error) error {
-	if state, ok := ctx.Value(authorizationTxContextKey{}).(*authorizationTxState); ok {
-		return mutate(ctx, state.tx)
-	}
-
-	tx, err := client.Tx(ctx)
-	if err != nil {
-		return fmt.Errorf("begin transaction: %w", err)
-	}
-	defer tx.Rollback()
-
-	state := &authorizationTxState{tx: tx}
-	txCtx := ent.NewTxContext(context.WithValue(ctx, authorizationTxContextKey{}, state), tx)
-	if err := mutate(txCtx, tx); err != nil {
-		return err
-	}
-	if err := tx.Commit(); err != nil {
-		return fmt.Errorf("commit transaction: %w", err)
-	}
-	return nil
-}
-
-// bumpAuthorizationGenerationOnce 在首次授权变更前锁定并推进代数。
-func bumpAuthorizationGenerationOnce(ctx context.Context, tx *ent.Tx) error {
-	state, ok := ctx.Value(authorizationTxContextKey{}).(*authorizationTxState)
-	if ok && state.generationBumped {
-		return nil
-	}
-	if err := BumpAuthorizationGeneration(ctx, tx); err != nil {
-		return err
-	}
-	if ok {
-		state.generationBumped = true
-	}
-	return nil
-}
-
-// BumpAuthorizationGeneration 仅用于未被 WithAuthorizationTx 包装的事务，不参与嵌套去重。
-func BumpAuthorizationGeneration(ctx context.Context, tx *ent.Tx) error {
-	if err := tx.AuthzState.UpdateOneID(constants.AuthorizationStateID).
-		AddGeneration(1).
-		SetUpdatedAt(time.Now()).
-		Exec(ctx); err != nil {
+func BumpAuthorizationGeneration(ctx context.Context, tx *gorm.DB) error {
+	result := tx.WithContext(ctx).Model(&model.AuthzState{}).Where("id = ?", constants.AuthorizationStateID).Update("generation", gorm.Expr("generation + 1"))
+	if err := affected(result, gorm.ErrRecordNotFound); err != nil {
 		return fmt.Errorf("advance authorization generation: %w", err)
 	}
 	return nil
 }
 
-func CurrentAuthorizationGeneration(ctx context.Context, client *ent.Client) (int64, error) {
-	state, err := client.AuthzState.Query().
-		Where(authzstate.ID(constants.AuthorizationStateID)).
-		Only(ctx)
-	if err != nil {
+func CurrentAuthorizationGeneration(ctx context.Context, client *gorm.DB) (int64, error) {
+	var state model.AuthzState
+	if err := clientFromContext(ctx, client).Take(&state, "id = ?", constants.AuthorizationStateID).Error; err != nil {
 		return 0, fmt.Errorf("read authorization generation: %w", err)
 	}
 	return state.Generation, nil

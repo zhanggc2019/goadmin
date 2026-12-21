@@ -4,29 +4,27 @@ import (
 	"context"
 	"fmt"
 
+	"gorm.io/gorm"
+
 	"shadmin/domain"
-	"shadmin/ent"
-	"shadmin/ent/user"
+	"shadmin/internal/model"
 )
 
-type entProfileRepository struct {
-	client *ent.Client
+type profileRepository struct {
+	client *gorm.DB
 }
 
-func NewProfileRepository(client *ent.Client) domain.ProfileRepository {
-	return &entProfileRepository{
+func NewProfileRepository(client *gorm.DB) domain.ProfileRepository {
+	return &profileRepository{
 		client: client,
 	}
 }
 
-func (pr *entProfileRepository) GetByID(ctx context.Context, id, _ string) (*domain.Profile, error) {
-	u, err := clientFromContext(ctx, pr.client).User.
-		Query().
-		Where(user.ID(id)).
-		First(ctx)
-
+func (pr *profileRepository) GetByID(ctx context.Context, id, _ string) (*domain.Profile, error) {
+	var u model.User
+	err := clientFromContext(ctx, pr.client).Omit("password").Take(&u, "id = ?", id).Error
 	if err != nil {
-		if ent.IsNotFound(err) {
+		if notFound(err) {
 			return nil, domain.ErrUserNotFound
 		}
 		return nil, fmt.Errorf("get profile by id: %w", err)
@@ -49,37 +47,34 @@ func (pr *entProfileRepository) GetByID(ctx context.Context, id, _ string) (*dom
 	return profile, nil
 }
 
-func (pr *entProfileRepository) UpdateProfile(ctx context.Context, userID string, updateData domain.ProfileUpdate) error {
-	updateQuery := clientFromContext(ctx, pr.client).User.
-		UpdateOneID(userID)
-
+func (pr *profileRepository) UpdateProfile(ctx context.Context, userID string, updateData domain.ProfileUpdate) error {
+	changes := map[string]any{}
 	if updateData.Name != "" {
-		updateQuery = updateQuery.SetUsername(updateData.Name)
+		changes["username"] = updateData.Name
 	}
 	if updateData.Avatar != "" {
-		updateQuery = updateQuery.SetAvatar(updateData.Avatar)
+		changes["avatar"] = updateData.Avatar
 	}
 	if updateData.Bio != "" {
-		updateQuery = updateQuery.SetBio(updateData.Bio)
+		changes["bio"] = updateData.Bio
 	}
-
-	_, err := updateQuery.Save(ctx)
-	return mapUserUpdateError(err)
+	return pr.update(ctx, userID, changes)
 }
 
-func (pr *entProfileRepository) UpdatePassword(ctx context.Context, userID, hashedPassword string) error {
-	_, err := clientFromContext(ctx, pr.client).User.
-		UpdateOneID(userID).
-		SetPassword(hashedPassword).
-		Save(ctx)
-	return mapUserUpdateError(err)
+func (pr *profileRepository) UpdatePassword(ctx context.Context, userID, hashedPassword string) error {
+	return pr.update(ctx, userID, map[string]any{"password": hashedPassword})
+}
+
+func (pr *profileRepository) update(ctx context.Context, id string, values map[string]any) error {
+	result := clientFromContext(ctx, pr.client).Model(&model.User{ID: id}).Where("id = ?", id).Updates(values)
+	return mapUserUpdateError(affected(result, domain.ErrUserNotFound))
 }
 
 func mapUserUpdateError(err error) error {
 	switch {
 	case err == nil:
 		return nil
-	case ent.IsNotFound(err):
+	case notFound(err):
 		return domain.ErrUserNotFound
 	case isUniqueConstraintError(err):
 		return domain.ErrUserExists
@@ -87,14 +82,11 @@ func mapUserUpdateError(err error) error {
 	return err
 }
 
-func (pr *entProfileRepository) GetPasswordHash(ctx context.Context, userID string) (string, error) {
-	u, err := clientFromContext(ctx, pr.client).User.
-		Query().
-		Where(user.ID(userID)).
-		Select(user.FieldPassword).
-		First(ctx)
+func (pr *profileRepository) GetPasswordHash(ctx context.Context, userID string) (string, error) {
+	var u model.User
+	err := clientFromContext(ctx, pr.client).Select("password").Take(&u, "id = ?", userID).Error
 	if err != nil {
-		if ent.IsNotFound(err) {
+		if notFound(err) {
 			return "", domain.ErrUserNotFound
 		}
 		return "", err

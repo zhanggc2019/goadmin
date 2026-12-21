@@ -34,7 +34,7 @@ body:
       multiple: true
       options:
         - Domain contracts
-        - Ent schema / migration
+        - GORM schema / migration
         - Repository
         - Usecase
         - Controller / routes

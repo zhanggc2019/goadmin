@@ -65,7 +65,7 @@ jobs:
       - name: Install swag
         run: go install github.com/swaggo/swag/cmd/swag@v1.16.6
 
-      - name: Generate code (ent & swagger)
+      - name: Generate Swagger documentation
         run: go generate ./...
 
       - name: Verify committed swagger docs match annotations
@@ -116,7 +116,6 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
-      - run: go generate ./ent
       - name: PostgreSQL authorization transactions
         run: go test -race ./repository
         env:

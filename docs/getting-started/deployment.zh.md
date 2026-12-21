@@ -61,9 +61,11 @@ docker compose up -d
 
 ## 数据库迁移
 
-所有模式（含 `prod`）默认在启动时通过 Ent 执行增量表结构迁移。设置 `DB_AUTO_MIGRATE=false` 可改为手动迁移。
+升级前请先备份数据库并在副本验证。GORM 沿用原表名、字符串主键和三张权限关联表。自动迁移只补齐缺失的表、列和模型索引，保留自定义列。修改列类型、已有外键或约束需要单独审查迁移脚本。
 
-`-migrate` 执行 Ent 增量表结构变更后退出，不启动服务。使用与服务进程一致的配置和数据库运行：
+所有模式（含 `prod`）默认在启动时通过 GORM 执行增量表结构迁移。设置 `DB_AUTO_MIGRATE=false` 可改为手动迁移。
+
+`-migrate` 执行 GORM 增量表结构变更后退出，不启动服务。使用与服务进程一致的配置和数据库运行：
 
 ```bash
 # Docker Compose
@@ -152,7 +154,7 @@ curl --fail http://127.0.0.1:55667/api/v1/health
 
 ## 原生二进制
 
-按 [README](../../README.zh.md#-跑起来) 构建前端并生成 Ent 后，在仓库根目录执行：
+按 [README](../../README.zh.md#-跑起来) 构建前端后，在仓库根目录执行：
 
 ```bash
 go build -o shadmin .

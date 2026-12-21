@@ -9,6 +9,7 @@ import (
 
 	"shadmin/domain"
 	"shadmin/internal/constants"
+	"shadmin/internal/model"
 )
 
 func TestUserInvitationRepositoryCreatesRotatesAndConsumesInvite(t *testing.T) {
@@ -75,11 +76,12 @@ func TestUserInvitationRepositoryCreatesRotatesAndConsumesInvite(t *testing.T) {
 		t.Fatalf("rotated user ID = %q, want original %q", rotated.ID, created.ID)
 	}
 
-	invitations, err := client.UserInvitation.Query().All(ctx)
+	var invitations []model.UserInvitation
+	err = client.Find(&invitations).Error
 	if err != nil {
 		t.Fatalf("list invitation records: %v", err)
 	}
-	if len(invitations) != 2 || invitations[0].RevokedAt.IsZero() == invitations[1].RevokedAt.IsZero() {
+	if len(invitations) != 2 || (invitations[0].RevokedAt == nil) == (invitations[1].RevokedAt == nil) {
 		t.Fatalf("invitation records = %#v; want one revoked and one active", invitations)
 	}
 	stored, err = userRepository.GetByIdentifier(ctx, "invitee@example.com")

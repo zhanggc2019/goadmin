@@ -1,10 +1,13 @@
 package repository
 
 import (
-	"shadmin/ent"
+	"errors"
 	"strings"
 
-	"entgo.io/ent/dialect/sql"
+	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
+
+	"shadmin/internal/model"
 )
 
 // isUniqueConstraintOn matches SQLite columns or the PostgreSQL/MySQL index name.
@@ -32,16 +35,78 @@ func emptyToNil(s string) *string {
 	return &s
 }
 
-// ApplySorting 将外部字段名映射为 Ent 字段；未知字段回退到 defaultField。
-func ApplySorting(sortBy, order string, fieldMap map[string]string, defaultField string) func(*sql.Selector) {
-	field := defaultField
-	if mapped, ok := fieldMap[sortBy]; ok {
-		field = mapped
+// ApplySorting only emits columns selected by the repository.
+func ApplySorting(sortBy, order string, fields map[string]string, fallback string) clause.OrderByColumn {
+	if name, ok := fields[sortBy]; ok {
+		fallback = name
 	}
-	if order == "desc" {
-		return ent.Desc(field)
+	return clause.OrderByColumn{Column: clause.Column{Name: fallback}, Desc: order == "desc"}
+}
+
+func notFound(err error) bool { return errors.Is(err, gorm.ErrRecordNotFound) }
+func affected(result *gorm.DB, missing error) error {
+	if result.Error != nil {
+		return result.Error
 	}
-	return ent.Asc(field)
+	if result.RowsAffected == 0 {
+		return missing
+	}
+	return nil
+}
+
+func exists(q *gorm.DB) (bool, error) {
+	var n int64
+	err := q.Count(&n).Error
+	return n > 0, err
+}
+
+func isUniqueConstraintError(err error) bool {
+	if err == nil {
+		return false
+	}
+	msg := strings.ToLower(err.Error())
+	return errors.Is(err, gorm.ErrDuplicatedKey) || strings.Contains(msg, "unique constraint") || strings.Contains(msg, "duplicate key") || strings.Contains(msg, "duplicate entry")
+}
+
+// Match literal text, even if a filter contains SQL wildcard characters.
+func contains(s string) string {
+	return "%" + strings.NewReplacer("!", "!!", "%", "!%", "_", "!_").Replace(s) + "%"
+}
+
+// Replace only junction rows. Association saves must never create missing
+// users, roles, menus or resources. The caller owns the transaction.
+func replaceLinks[T any](tx *gorm.DB, where string, id string, links []T) error {
+	if err := tx.Where(where, id).Delete(new(T)).Error; err != nil {
+		return err
+	}
+	if len(links) == 0 {
+		return nil
+	}
+	return tx.CreateInBatches(&links, 200).Error
+}
+
+func setUserRoles(tx *gorm.DB, id string, ids []string) error {
+	links := make([]model.UserRole, len(ids))
+	for i, r := range ids {
+		links[i] = model.UserRole{UserID: id, RoleID: r}
+	}
+	return replaceLinks(tx, "user_id = ?", id, links)
+}
+
+func setRoleMenus(tx *gorm.DB, id string, ids []string) error {
+	links := make([]model.RoleMenu, len(ids))
+	for i, m := range ids {
+		links[i] = model.RoleMenu{RoleID: id, MenuID: m}
+	}
+	return replaceLinks(tx, "role_id = ?", id, links)
+}
+
+func setMenuResources(tx *gorm.DB, id string, ids []string) error {
+	links := make([]model.MenuAPIResource, len(ids))
+	for i, a := range ids {
+		links[i] = model.MenuAPIResource{MenuID: id, APIResourceID: a}
+	}
+	return replaceLinks(tx, "menu_id = ?", id, links)
 }
 
 func mapSlice[E any, D any](ents []*E, convert func(*E) *D) []*D {

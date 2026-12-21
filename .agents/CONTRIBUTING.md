@@ -6,7 +6,7 @@ Follow the principles in [AGENTS.md](../AGENTS.md). For features, read the [deve
 
 Run commands from the repository root. Apply every row whose code or runtime configuration changed; documentation-only and agent-instruction changes use the documentation row.
 
-Before backend Go checks on a fresh checkout, build the embedded frontend assets and generate Ent. Rebuild frontend assets when frontend code/configuration changes or `frontend/dist/` is absent; see the [README](../README.md#-get-running). Run `go generate ./ent` when Ent output is missing or schemas change. When API annotations change, install swag as described in the README and run `go generate ./...`, which also generates Ent.
+Before backend Go checks on a fresh checkout, build the embedded frontend assets as described in the [README](../README.md#-get-running). Rebuild if frontend code or configuration changes. When API annotations change, install swag and run `go generate ./...`.
 
 | Surface changed                                              | Required checks                                                              |
 | ------------------------------------------------------------ | ---------------------------------------------------------------------------- |
@@ -35,7 +35,6 @@ Do not hand-edit generated output. Update its source and regenerate it when requ
 
 | Files                                                    | Version control policy                                                                     |
 | -------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
-| Generated Ent code under `ent/`                          | Not committed; `ent/schema/` and `ent/generate.go` are maintained source and are committed |
 | `frontend/src/routeTree.gen.ts`                          | Tracked; update through Vite (`pnpm dev`) after route changes and commit the result        |
 | `docs/docs.go`, `docs/swagger.json`, `docs/swagger.yaml` | Tracked; regenerate after API annotation changes and commit the result                     |
 | `frontend/dist/`                                         | Build artifact, not committed                                                              |

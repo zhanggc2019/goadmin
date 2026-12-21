@@ -2,79 +2,64 @@ package repository
 
 import (
 	"context"
-	"fmt"
+
+	"gorm.io/gorm"
+
 	"shadmin/domain"
-	"shadmin/ent"
-	"shadmin/ent/apiresource"
+	"shadmin/internal/model"
 )
 
-type entApiResourceRepository struct {
-	client *ent.Client
+type apiResourceRepository struct {
+	client *gorm.DB
 }
 
-func NewApiResourceRepository(client *ent.Client) domain.ApiResourceRepository {
-	return &entApiResourceRepository{
+func NewApiResourceRepository(client *gorm.DB) domain.ApiResourceRepository {
+	return &apiResourceRepository{
 		client: client,
 	}
 }
 
-func (arr *entApiResourceRepository) convertEntApiResourceToDomain(entApiResource *ent.ApiResource) *domain.ApiResource {
-	if entApiResource == nil {
+func (arr *apiResourceRepository) convertApiResourceToDomain(apiResource *model.APIResource) *domain.ApiResource {
+	if apiResource == nil {
 		return nil
 	}
 
 	return &domain.ApiResource{
-		ID:        entApiResource.ID,
-		Method:    entApiResource.Method,
-		Path:      entApiResource.Path,
-		Handler:   entApiResource.Handler,
-		Module:    entApiResource.Module,
-		IsPublic:  entApiResource.IsPublic,
-		CreatedAt: entApiResource.CreatedAt,
-		UpdatedAt: entApiResource.UpdatedAt,
+		ID:        apiResource.ID,
+		Method:    apiResource.Method,
+		Path:      apiResource.Path,
+		Handler:   apiResource.Handler,
+		Module:    apiResource.Module,
+		IsPublic:  apiResource.IsPublic,
+		CreatedAt: apiResource.CreatedAt,
+		UpdatedAt: apiResource.UpdatedAt,
 	}
 }
 
-func (arr *entApiResourceRepository) FetchPaged(ctx context.Context, params domain.ApiResourceQueryParams) (*domain.ApiResourcePagedResult, error) {
-	query := clientFromContext(ctx, arr.client).ApiResource.Query()
-
-	apiParams := params
-	if apiParams.Method != "" {
-		query = query.Where(apiresource.Method(apiParams.Method))
+func (arr *apiResourceRepository) FetchPaged(ctx context.Context, params domain.ApiResourceQueryParams) (*domain.ApiResourcePagedResult, error) {
+	q := clientFromContext(ctx, arr.client).Model(&model.APIResource{})
+	if params.Method != "" {
+		q = q.Where("method = ?", params.Method)
 	}
-	if apiParams.Module != "" {
-		query = query.Where(apiresource.Module(apiParams.Module))
+	if params.Module != "" {
+		q = q.Where("module = ?", params.Module)
 	}
-
-	if apiParams.IsPublic != nil {
-		query = query.Where(apiresource.IsPublic(*apiParams.IsPublic))
+	if params.IsPublic != nil {
+		q = q.Where("is_public = ?", *params.IsPublic)
 	}
-	if apiParams.Keyword != "" {
-		query = query.Where(
-			apiresource.Or(
-				apiresource.PathContains(apiParams.Keyword),
-			),
-		)
+	for _, k := range []string{params.Path, params.Keyword} {
+		if k != "" {
+			q = q.Where("path LIKE ? ESCAPE '!'", contains(k))
+		}
 	}
-	if apiParams.Path != "" {
-		query = query.Where(apiresource.PathContains(apiParams.Path))
+	var total int64
+	if err := q.Count(&total).Error; err != nil {
+		return nil, err
 	}
-
-	total, err := query.Clone().Count(ctx)
-	if err != nil {
-		return nil, fmt.Errorf("failed to count API resources: %w", err)
-	}
-
 	offset, limit := params.Paginate()
-	query = query.
-		Order(ent.Asc(apiresource.FieldModule), ent.Asc(apiresource.FieldPath), ent.Asc(apiresource.FieldMethod)).
-		Offset(offset).
-		Limit(limit)
-
-	entApiResources, err := query.All(ctx)
-	if err != nil {
-		return nil, fmt.Errorf("failed to fetch paged API resources: %w", err)
+	var rows []*model.APIResource
+	if err := q.Order("module, path, method").Offset(offset).Limit(limit).Find(&rows).Error; err != nil {
+		return nil, err
 	}
-
-	return domain.NewPagedResult(mapSlice(entApiResources, arr.convertEntApiResourceToDomain), total, params.Page, params.PageSize), nil
+	return domain.NewPagedResult(mapSlice(rows, arr.convertApiResourceToDomain), int(total), params.Page, params.PageSize), nil
 }

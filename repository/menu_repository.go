@@ -3,25 +3,27 @@ package repository
 import (
 	"context"
 	"fmt"
-	"shadmin/domain"
-	"shadmin/ent"
-	"shadmin/ent/menu"
 	"strings"
+
+	"gorm.io/gorm"
+
+	"shadmin/domain"
+	"shadmin/internal/model"
 )
 
-type entMenuRepository struct {
-	client *ent.Client
+type menuRepository struct {
+	client *gorm.DB
 }
 
-func NewMenuRepository(client *ent.Client) domain.MenuRepository {
-	return &entMenuRepository{
+func NewMenuRepository(client *gorm.DB) domain.MenuRepository {
+	return &menuRepository{
 		client: client,
 	}
 }
 
-func entMenuToDomain(m *ent.Menu) *domain.Menu {
+func menuToDomain(m *model.Menu) *domain.Menu {
 	var apiResourceIDs []string
-	for _, apiResource := range m.Edges.APIResources {
+	for _, apiResource := range m.APIResources {
 		apiResourceIDs = append(apiResourceIDs, apiResource.ID)
 	}
 
@@ -46,14 +48,9 @@ func entMenuToDomain(m *ent.Menu) *domain.Menu {
 	}
 }
 
-func (mr *entMenuRepository) GetMenuTree(ctx context.Context) ([]domain.MenuTreeNode, error) {
-	menus, err := clientFromContext(ctx, mr.client).Menu.
-		Query().
-		Where(menu.Status(domain.MenuStatusActive)).
-		WithAPIResources().
-		Order(menu.BySequence()).
-		All(ctx)
-
+func (mr *menuRepository) GetMenuTree(ctx context.Context) ([]domain.MenuTreeNode, error) {
+	var menus []*model.Menu
+	err := clientFromContext(ctx, mr.client).Where("status = ?", domain.MenuStatusActive).Order("sequence").Find(&menus).Error
 	if err != nil {
 		return nil, err
 	}
@@ -88,59 +85,45 @@ func (mr *entMenuRepository) GetMenuTree(ctx context.Context) ([]domain.MenuTree
 }
 
 // GetMenus 返回全部匹配项，不分页。
-func (mr *entMenuRepository) GetMenus(ctx context.Context, params domain.MenuQueryParams) (*domain.PagedResult[domain.Menu], error) {
-	query := clientFromContext(ctx, mr.client).Menu.Query()
-
-	kw := strings.TrimSpace(params.Keyword)
-	if kw != "" {
-		query = query.Where(menu.Or(
-			menu.NameContains(kw),
-			menu.PathContains(kw),
-		))
+func (mr *menuRepository) GetMenus(ctx context.Context, params domain.MenuQueryParams) (*domain.PagedResult[domain.Menu], error) {
+	query := clientFromContext(ctx, mr.client)
+	if kw := strings.TrimSpace(params.Keyword); kw != "" {
+		query = query.Where("name LIKE ? ESCAPE '!' OR path LIKE ? ESCAPE '!'", contains(kw), contains(kw))
 	}
-
-	menus, err := query.
-		WithAPIResources().
-		Order(menu.BySequence(), menu.ByCreatedAt()).
-		All(ctx)
+	var menus []*model.Menu
+	err := query.Preload("APIResources").Order("sequence").Order("created_at").Find(&menus).Error
 	if err != nil {
 		return nil, err
 	}
 
 	result := make([]domain.Menu, 0, len(menus))
 	for _, m := range menus {
-		result = append(result, *entMenuToDomain(m))
+		result = append(result, *menuToDomain(m))
 	}
 
 	return domain.NewPagedResult(result, len(result), 1, max(len(result), 1)), nil
 }
 
-func (mr *entMenuRepository) GetMenuByID(ctx context.Context, id string) (*domain.Menu, error) {
-	m, err := clientFromContext(ctx, mr.client).Menu.
-		Query().
-		Where(menu.ID(id)).
-		WithAPIResources().
-		First(ctx)
+func (mr *menuRepository) GetMenuByID(ctx context.Context, id string) (*domain.Menu, error) {
+	m := &model.Menu{}
+	err := clientFromContext(ctx, mr.client).Preload("APIResources").Take(m, "id = ?", id).Error
 	if err != nil {
-		if ent.IsNotFound(err) {
+		if notFound(err) {
 			return nil, domain.ErrMenuNotFound
 		}
 		return nil, err
 	}
 
-	return entMenuToDomain(m), nil
+	return menuToDomain(m), nil
 }
 
-func (mr *entMenuRepository) GetMenuPermissionsByIDs(ctx context.Context, ids []string) ([]*domain.Menu, error) {
+func (mr *menuRepository) GetMenuPermissionsByIDs(ctx context.Context, ids []string) ([]*domain.Menu, error) {
 	if len(ids) == 0 {
 		return nil, nil
 	}
 
-	menus, err := clientFromContext(ctx, mr.client).Menu.
-		Query().
-		Where(menu.IDIn(ids...)).
-		Select(menu.FieldID, menu.FieldType, menu.FieldPermissions).
-		All(ctx)
+	var menus []model.Menu
+	err := clientFromContext(ctx, mr.client).Where("id IN ?", ids).Select("id", "type", "permissions").Find(&menus).Error
 	if err != nil {
 		return nil, err
 	}
@@ -156,130 +139,89 @@ func (mr *entMenuRepository) GetMenuPermissionsByIDs(ctx context.Context, ids []
 	return result, nil
 }
 
-func (mr *entMenuRepository) CreateMenu(ctx context.Context, req *domain.CreateMenuRequest) (*domain.Menu, error) {
-	var createdID string
-	err := WithAuthorizationTx(ctx, mr.client, func(txCtx context.Context, tx *ent.Tx) error {
-		createQuery := tx.Menu.
-			Create().
-			SetName(req.Name).
-			SetSequence(req.Sequence).
-			SetType(req.Type).
-			SetNillablePath(req.Path).
-			SetIcon(req.Icon).
-			SetNillableComponent(req.Component).
-			SetNillableRouteName(req.RouteName).
-			SetNillableQuery(req.Query).
-			SetIsFrame(req.IsFrame).
-			SetVisible(req.Visible).
-			SetNillablePermissions(req.Permissions).
-			SetStatus(req.Status).
-			SetNillableParentID(req.ParentID)
-
-		if len(req.ApiResources) > 0 {
-			createQuery = createQuery.AddAPIResourceIDs(req.ApiResources...)
-		}
-
-		created, err := createQuery.Save(txCtx)
-		if err != nil {
+func (mr *menuRepository) CreateMenu(ctx context.Context, req *domain.CreateMenuRequest) (*domain.Menu, error) {
+	row := model.Menu{Name: req.Name, Sequence: req.Sequence, Type: req.Type, Icon: req.Icon, IsFrame: req.IsFrame, Visible: req.Visible, Status: req.Status, ParentID: req.ParentID,
+		Path: derefString(req.Path), Component: derefString(req.Component), RouteName: derefString(req.RouteName), Query: derefString(req.Query), Permissions: derefString(req.Permissions)}
+	err := WithAuthorizationTx(ctx, mr.client, func(_ context.Context, tx *gorm.DB) error {
+		if err := tx.Create(&row).Error; err != nil {
 			return err
 		}
-		createdID = created.ID
-		return nil
+		return setMenuResources(tx, row.ID, req.ApiResources)
 	})
 	if err != nil {
 		return nil, err
 	}
-
-	return mr.GetMenuByID(ctx, createdID)
+	return mr.GetMenuByID(ctx, row.ID)
 }
 
-func (mr *entMenuRepository) UpdateMenu(ctx context.Context, id string, req *domain.UpdateMenuRequest) (*domain.Menu, error) {
-	err := WithAuthorizationTx(ctx, mr.client, func(txCtx context.Context, tx *ent.Tx) error {
-		updateQuery := tx.Menu.
-			UpdateOneID(id).
-			SetName(req.Name).
-			SetSequence(req.Sequence).
-			SetType(req.Type).
-			SetNillablePath(req.Path).
-			SetIcon(req.Icon).
-			SetNillableComponent(req.Component).
-			SetNillableRouteName(req.RouteName).
-			SetNillableQuery(req.Query).
-			SetIsFrame(req.IsFrame).
-			SetVisible(req.Visible).
-			SetNillablePermissions(req.Permissions).
-			SetStatus(req.Status).
-			SetNillableParentID(req.ParentID).
-			// 空数组清除全部 API 资源关联。
-			ClearAPIResources()
-		if len(req.ApiResources) > 0 {
-			updateQuery = updateQuery.AddAPIResourceIDs(req.ApiResources...)
+func (mr *menuRepository) UpdateMenu(ctx context.Context, id string, req *domain.UpdateMenuRequest) (*domain.Menu, error) {
+	err := WithAuthorizationTx(ctx, mr.client, func(_ context.Context, tx *gorm.DB) error {
+		values := map[string]any{
+			"name":     req.Name,
+			"sequence": req.Sequence,
+			"type":     req.Type,
+			"icon":     req.Icon,
+			"is_frame": req.IsFrame,
+			"visible":  req.Visible,
+			"status":   req.Status,
 		}
-
-		_, err := updateQuery.Save(txCtx)
-		return err
+		for key, val := range map[string]*string{
+			"path":        req.Path,
+			"component":   req.Component,
+			"route_name":  req.RouteName,
+			"query":       req.Query,
+			"permissions": req.Permissions,
+			"parent_id":   req.ParentID,
+		} {
+			if val != nil {
+				values[key] = *val
+			}
+		}
+		result := tx.Model(&model.Menu{}).Where("id = ?", id).Updates(values)
+		if err := affected(result, domain.ErrMenuNotFound); err != nil {
+			return err
+		}
+		return setMenuResources(tx, id, req.ApiResources)
 	})
 	if err != nil {
-		if ent.IsNotFound(err) {
-			return nil, domain.ErrMenuNotFound
-		}
 		return nil, err
 	}
-
 	return mr.GetMenuByID(ctx, id)
 }
 
-func (mr *entMenuRepository) GetChildrenMenus(ctx context.Context, parentID string) ([]*domain.Menu, error) {
-	menus, err := clientFromContext(ctx, mr.client).Menu.
-		Query().
-		Where(menu.ParentID(parentID)).
-		Order(menu.BySequence()).
-		All(ctx)
-	if err != nil {
+func (mr *menuRepository) GetChildrenMenus(ctx context.Context, parentID string) ([]*domain.Menu, error) {
+	var menus []*model.Menu
+	if err := clientFromContext(ctx, mr.client).Where("parent_id = ?", parentID).Order("sequence").Find(&menus).Error; err != nil {
 		return nil, err
 	}
-
-	result := make([]*domain.Menu, 0, len(menus))
-	for _, m := range menus {
-		result = append(result, entMenuToDomain(m))
-	}
-
-	return result, nil
+	return mapSlice(menus, menuToDomain), nil
 }
 
-// DeleteMenu 仅删除指定菜单，子菜单由调用方处理。
-func (mr *entMenuRepository) DeleteMenu(ctx context.Context, id string) error {
-	return WithAuthorizationTx(ctx, mr.client, func(txCtx context.Context, tx *ent.Tx) error {
-		return tx.Menu.DeleteOneID(id).Exec(txCtx)
+func (mr *menuRepository) DeleteMenu(ctx context.Context, id string) error {
+	return WithAuthorizationTx(ctx, mr.client, func(_ context.Context, tx *gorm.DB) error {
+		return affected(tx.Delete(&model.Menu{}, "id = ?", id), domain.ErrMenuNotFound)
 	})
 }
 
-func (mr *entMenuRepository) DeleteMenuTree(ctx context.Context, id string) error {
-	return WithAuthorizationTx(ctx, mr.client, func(txCtx context.Context, tx *ent.Tx) error {
-		return deleteMenuTree(txCtx, tx.Client(), id)
+func (mr *menuRepository) DeleteMenuTree(ctx context.Context, id string) error {
+	return WithAuthorizationTx(ctx, mr.client, func(_ context.Context, tx *gorm.DB) error {
+		ids := []string{id}
+		seen := map[string]bool{id: true}
+		for start := 0; start < len(ids); {
+			var children []string
+			end := len(ids)
+			if err := tx.Model(&model.Menu{}).Where("parent_id IN ?", ids[start:end]).Pluck("id", &children).Error; err != nil {
+				return err
+			}
+			for _, child := range children {
+				if seen[child] {
+					return fmt.Errorf("cyclic menu hierarchy")
+				}
+				seen[child] = true
+				ids = append(ids, child)
+			}
+			start = end
+		}
+		return tx.Delete(&model.Menu{}, "id IN ?", ids).Error
 	})
-}
-
-func deleteMenuTree(ctx context.Context, client *ent.Client, id string) error {
-	children, err := client.Menu.
-		Query().
-		Where(menu.ParentID(id)).
-		All(ctx)
-	if err != nil {
-		return fmt.Errorf("failed to get children of menu %s: %w", id, err)
-	}
-
-	for _, child := range children {
-		if err := deleteMenuTree(ctx, client, child.ID); err != nil {
-			return fmt.Errorf("failed to delete child menu %s: %w", child.ID, err)
-		}
-	}
-
-	if err := client.Menu.DeleteOneID(id).Exec(ctx); err != nil {
-		if ent.IsNotFound(err) {
-			return nil
-		}
-		return fmt.Errorf("failed to delete menu %s from database: %w", id, err)
-	}
-	return nil
 }

@@ -10,14 +10,14 @@ import (
 	"testing"
 	"time"
 
-	"shadmin/domain"
-	"shadmin/internal/constants"
-	"shadmin/internal/entdb"
-	"shadmin/repository"
-	"shadmin/usecase"
-
 	"github.com/gin-gonic/gin"
 	"golang.org/x/crypto/bcrypt"
+
+	"shadmin/domain"
+	"shadmin/internal/constants"
+	"shadmin/internal/database"
+	"shadmin/repository"
+	"shadmin/usecase"
 )
 
 func TestPasswordEndpointsEnforceByteLimits(t *testing.T) {
@@ -43,12 +43,12 @@ func TestPasswordEndpointsEnforceByteLimits(t *testing.T) {
 		} {
 			t.Run(operation+"/"+test.name, func(t *testing.T) {
 				ctx := context.Background()
-				client, err := entdb.OpenSQLiteClient("file:" + strings.ReplaceAll(t.Name(), "/", "_") + "?mode=memory&cache=shared&_fk=1")
+				client, err := database.OpenSQLite("file:" + strings.ReplaceAll(t.Name(), "/", "_") + "?mode=memory&cache=shared")
 				if err != nil {
 					t.Fatal(err)
 				}
-				t.Cleanup(func() { _ = client.Close() })
-				if err := client.Schema.Create(ctx); err != nil {
+				t.Cleanup(func() { _ = database.Close(client) })
+				if err := database.Migrate(client.WithContext(ctx)); err != nil {
 					t.Fatal(err)
 				}
 				if err := repository.EnsureAuthorizationState(ctx, client); err != nil {

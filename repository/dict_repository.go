@@ -2,470 +2,289 @@ package repository
 
 import (
 	"context"
+
+	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
+
 	"shadmin/domain"
-	"shadmin/ent"
-	"shadmin/ent/dictitem"
-	"shadmin/ent/dicttype"
 	"shadmin/internal/constants"
-	"time"
+	"shadmin/internal/model"
 )
 
-func domainStatusToDictTypeStatus(status string) dicttype.Status {
-	return dicttype.Status(status)
+type dictRepository struct {
+	client *gorm.DB
 }
 
-func domainStatusToDictItemStatus(status string) dictitem.Status {
-	return dictitem.Status(status)
-}
-
-func dictTypeStatusToDomainStatus(status dicttype.Status) string {
-	return string(status)
-}
-
-func dictItemStatusToDomainStatus(status dictitem.Status) string {
-	return string(status)
-}
-
-type entDictRepository struct {
-	client *ent.Client
-}
-
-func NewDictRepository(client *ent.Client) domain.DictRepository {
-	return &entDictRepository{
+func NewDictRepository(client *gorm.DB) domain.DictRepository {
+	return &dictRepository{
 		client: client,
 	}
 }
 
-func (dr *entDictRepository) convertEntDictTypeToDomain(entType *ent.DictType) *domain.DictType {
-	if entType == nil {
+func (dr *dictRepository) convertDictTypeToDomain(row *model.DictType) *domain.DictType {
+	if row == nil {
 		return nil
 	}
 
 	return &domain.DictType{
-		ID:        entType.ID,
-		Code:      entType.Code,
-		Name:      entType.Name,
-		Status:    dictTypeStatusToDomainStatus(entType.Status),
-		Remark:    entType.Remark,
-		CreatedAt: entType.CreatedAt,
-		UpdatedAt: entType.UpdatedAt,
+		ID:        row.ID,
+		Code:      row.Code,
+		Name:      row.Name,
+		Status:    row.Status,
+		Remark:    row.Remark,
+		CreatedAt: row.CreatedAt,
+		UpdatedAt: row.UpdatedAt,
 	}
 }
 
-func (dr *entDictRepository) convertEntDictItemToDomain(entItem *ent.DictItem) *domain.DictItem {
-	if entItem == nil {
+func (dr *dictRepository) convertDictItemToDomain(item *model.DictItem) *domain.DictItem {
+	if item == nil {
 		return nil
 	}
 
 	return &domain.DictItem{
-		ID:        entItem.ID,
-		TypeID:    entItem.TypeID,
-		Label:     entItem.Label,
-		Value:     entItem.Value,
-		Sort:      entItem.Sort,
-		IsDefault: entItem.IsDefault,
-		Status:    dictItemStatusToDomainStatus(entItem.Status),
-		Color:     entItem.Color,
-		Remark:    entItem.Remark,
-		CreatedAt: entItem.CreatedAt,
-		UpdatedAt: entItem.UpdatedAt,
+		ID:        item.ID,
+		TypeID:    item.TypeID,
+		Label:     item.Label,
+		Value:     item.Value,
+		Sort:      item.Sort,
+		IsDefault: item.IsDefault,
+		Status:    item.Status,
+		Color:     item.Color,
+		Remark:    item.Remark,
+		CreatedAt: item.CreatedAt,
+		UpdatedAt: item.UpdatedAt,
 	}
 }
 
-func (dr *entDictRepository) CreateType(ctx context.Context, dictType *domain.DictType) error {
-	// 预查询提供明确错误，唯一索引兜底并发冲突。
-	exists, err := clientFromContext(ctx, dr.client).DictType.Query().
-		Where(dicttype.Code(dictType.Code)).
-		Exist(ctx)
-	if err != nil {
-		return err
-	}
-	if exists {
+func (dr *dictRepository) CreateType(ctx context.Context, d *domain.DictType) error {
+	row := model.DictType{Code: d.Code, Name: d.Name, Status: d.Status, Remark: d.Remark}
+	err := clientFromContext(ctx, dr.client).Create(&row).Error
+	if isUniqueConstraintError(err) {
 		return domain.ErrDictTypeCodeExists
 	}
-
-	now := time.Now()
-	dictType.CreatedAt = now
-	dictType.UpdatedAt = now
-
-	created, err := clientFromContext(ctx, dr.client).DictType.
-		Create().
-		SetCode(dictType.Code).
-		SetName(dictType.Name).
-		SetStatus(domainStatusToDictTypeStatus(dictType.Status)).
-		SetNillableRemark(&dictType.Remark).
-		SetCreatedAt(dictType.CreatedAt).
-		SetUpdatedAt(dictType.UpdatedAt).
-		Save(ctx)
-	if err != nil {
-		if ent.IsConstraintError(err) {
-			return domain.ErrDictTypeCodeExists
-		}
-		return err
+	if err == nil {
+		*d = *dr.convertDictTypeToDomain(&row)
 	}
-
-	dictType.ID = created.ID
-	return nil
+	return err
 }
 
-func (dr *entDictRepository) GetTypeByID(ctx context.Context, id string) (*domain.DictType, error) {
-	entType, err := clientFromContext(ctx, dr.client).DictType.
-		Query().
-		Where(dicttype.ID(id)).
-		First(ctx)
-
-	if err != nil {
-		if ent.IsNotFound(err) {
-			return nil, domain.ErrDictTypeNotFound
-		}
-		return nil, err
+func (dr *dictRepository) getType(q *gorm.DB) (*domain.DictType, error) {
+	var row model.DictType
+	err := q.Take(&row).Error
+	if notFound(err) {
+		return nil, domain.ErrDictTypeNotFound
 	}
-
-	return dr.convertEntDictTypeToDomain(entType), nil
-}
-
-func (dr *entDictRepository) GetTypeByCode(ctx context.Context, code string) (*domain.DictType, error) {
-	entType, err := clientFromContext(ctx, dr.client).DictType.
-		Query().
-		Where(dicttype.Code(code)).
-		First(ctx)
-
-	if err != nil {
-		if ent.IsNotFound(err) {
-			return nil, domain.ErrDictTypeNotFound
-		}
-		return nil, err
-	}
-
-	return dr.convertEntDictTypeToDomain(entType), nil
-}
-
-func (dr *entDictRepository) FetchTypes(ctx context.Context, params domain.DictTypeQueryParams) (*domain.PagedResult[*domain.DictType], error) {
-	query := clientFromContext(ctx, dr.client).DictType.Query()
-
-	if params.Code != "" {
-		query = query.Where(dicttype.CodeContains(params.Code))
-	}
-	if params.Name != "" {
-		query = query.Where(dicttype.NameContains(params.Name))
-	}
-	if params.Status != "" {
-		query = query.Where(dicttype.StatusEQ(domainStatusToDictTypeStatus(params.Status)))
-	}
-	if params.Keyword != "" {
-		query = query.Where(
-			dicttype.Or(
-				dicttype.CodeContains(params.Keyword),
-				dicttype.NameContains(params.Keyword),
-			),
-		)
-	}
-
-	total, err := query.Clone().Count(ctx)
 	if err != nil {
 		return nil, err
 	}
+	return dr.convertDictTypeToDomain(&row), nil
+}
 
-	if params.SortBy != "" {
-		query = query.Order(ApplySorting(params.SortBy, params.Order, map[string]string{
-			"code": dicttype.FieldCode,
-			"name": dicttype.FieldName,
-		}, dicttype.FieldCreatedAt))
+func (dr *dictRepository) GetTypeByID(ctx context.Context, id string) (*domain.DictType, error) {
+	return dr.getType(clientFromContext(ctx, dr.client).Where("id = ?", id))
+}
+
+func (dr *dictRepository) GetTypeByCode(ctx context.Context, code string) (*domain.DictType, error) {
+	return dr.getType(clientFromContext(ctx, dr.client).Where("code = ?", code))
+}
+
+func (dr *dictRepository) FetchTypes(ctx context.Context, p domain.DictTypeQueryParams) (*domain.PagedResult[*domain.DictType], error) {
+	q := clientFromContext(ctx, dr.client).Model(&model.DictType{})
+	if p.Code != "" {
+		q = q.Where("code LIKE ? ESCAPE '!'", contains(p.Code))
+	}
+	if p.Name != "" {
+		q = q.Where("name LIKE ? ESCAPE '!'", contains(p.Name))
+	}
+	if p.Status != "" {
+		q = q.Where("status = ?", p.Status)
+	}
+	if p.Keyword != "" {
+		q = q.Where("(code LIKE ? ESCAPE '!' OR name LIKE ? ESCAPE '!')", contains(p.Keyword), contains(p.Keyword))
+	}
+	var total int64
+	if err := q.Count(&total).Error; err != nil {
+		return nil, err
+	}
+	if p.SortBy != "" {
+		q = q.Order(ApplySorting(p.SortBy, p.Order, map[string]string{"code": "code", "name": "name"}, "created_at"))
 	} else {
-		query = query.Order(ent.Desc(dicttype.FieldCreatedAt))
+		q = q.Order("created_at DESC")
 	}
-
-	offset, limit := params.Paginate()
-	entTypes, err := query.Offset(offset).Limit(limit).All(ctx)
-	if err != nil {
+	offset, limit := p.Paginate()
+	var rows []*model.DictType
+	if err := q.Order("id").Offset(offset).Limit(limit).Find(&rows).Error; err != nil {
 		return nil, err
 	}
-
-	return domain.NewPagedResult(mapSlice(entTypes, dr.convertEntDictTypeToDomain), total, params.Page, params.PageSize), nil
+	return domain.NewPagedResult(mapSlice(rows, dr.convertDictTypeToDomain), int(total), p.Page, p.PageSize), nil
 }
 
-func (dr *entDictRepository) UpdateType(ctx context.Context, id string, updates domain.UpdateDictTypeRequest) error {
-	exists, err := clientFromContext(ctx, dr.client).DictType.Query().Where(dicttype.ID(id)).Exist(ctx)
-	if err != nil {
-		return err
+func (dr *dictRepository) UpdateType(ctx context.Context, id string, u domain.UpdateDictTypeRequest) error {
+	values := map[string]any{}
+	if u.Code != nil {
+		values["code"] = *u.Code
 	}
-	if !exists {
+	if u.Name != nil {
+		values["name"] = *u.Name
+	}
+	if u.Status != nil {
+		values["status"] = *u.Status
+	}
+	if u.Remark != nil {
+		values["remark"] = *u.Remark
+	}
+	result := clientFromContext(ctx, dr.client).Model(&model.DictType{}).Where("id = ?", id).Updates(values)
+	if isUniqueConstraintError(result.Error) {
+		return domain.ErrDictTypeCodeExists
+	}
+	return affected(result, domain.ErrDictTypeNotFound)
+}
+
+// Lock the parent before changing default items or deleting a type. SQLite
+// serializes writes with BEGIN IMMEDIATE and ignores FOR UPDATE.
+func lockType(tx *gorm.DB, id string) error {
+	err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Select("id").Take(&model.DictType{}, "id = ?", id).Error
+	if notFound(err) {
 		return domain.ErrDictTypeNotFound
 	}
-
-	updateQuery := clientFromContext(ctx, dr.client).DictType.UpdateOneID(id)
-
-	if updates.Code != nil {
-		// 唯一索引兜底预查询后的并发冲突。
-		if exists, err := clientFromContext(ctx, dr.client).DictType.Query().
-			Where(dicttype.And(dicttype.Code(*updates.Code), dicttype.Not(dicttype.ID(id)))).
-			Exist(ctx); err != nil {
-			return err
-		} else if exists {
-			return domain.ErrDictTypeCodeExists
-		}
-		updateQuery = updateQuery.SetCode(*updates.Code)
-	}
-	if updates.Name != nil {
-		updateQuery = updateQuery.SetName(*updates.Name)
-	}
-	if updates.Status != nil {
-		updateQuery = updateQuery.SetStatus(domainStatusToDictTypeStatus(*updates.Status))
-	}
-	if updates.Remark != nil {
-		updateQuery = updateQuery.SetRemark(*updates.Remark)
-	}
-
-	if _, err = updateQuery.Save(ctx); err != nil {
-		if ent.IsConstraintError(err) {
-			return domain.ErrDictTypeCodeExists
-		}
-		return err
-	}
-	return nil
+	return err
 }
 
-func (dr *entDictRepository) DeleteType(ctx context.Context, id string) error {
-	return withEntTransaction(ctx, dr.client, func(ctx context.Context, tx *ent.Tx) error {
-		// 检查和删除同事务，防止并发创建孤儿字典项。
-		hasItems, err := tx.DictItem.Query().
-			Where(dictitem.TypeID(id)).
-			Exist(ctx)
+func (dr *dictRepository) DeleteType(ctx context.Context, id string) error {
+	return withTransaction(ctx, dr.client, func(_ context.Context, tx *gorm.DB) error {
+		if err := lockType(tx, id); err != nil {
+			return err
+		}
+		used, err := exists(tx.Model(&model.DictItem{}).Where("type_id = ?", id))
 		if err != nil {
 			return err
 		}
-		if hasItems {
+		if used {
 			return domain.ErrDictTypeHasItems
 		}
-
-		if err = tx.DictType.DeleteOneID(id).Exec(ctx); err != nil {
-			if ent.IsNotFound(err) {
-				return domain.ErrDictTypeNotFound
-			}
-			return err
-		}
-		return nil
+		return affected(tx.Delete(&model.DictType{}, "id = ?", id), domain.ErrDictTypeNotFound)
 	})
 }
 
-func (dr *entDictRepository) CreateItem(ctx context.Context, dictItem *domain.DictItem) error {
-	return withEntTransaction(ctx, dr.client, func(ctx context.Context, tx *ent.Tx) error {
-		typeExists, err := tx.DictType.Query().Where(dicttype.ID(dictItem.TypeID)).Exist(ctx)
-		if err != nil {
+func clearDefault(tx *gorm.DB, typeID string) error {
+	return tx.Model(&model.DictItem{}).Where("type_id = ? AND is_default = ?", typeID, true).Update("is_default", false).Error
+}
+
+func (dr *dictRepository) CreateItem(ctx context.Context, item *domain.DictItem) error {
+	row := model.DictItem{
+		TypeID:    item.TypeID,
+		Label:     item.Label,
+		Value:     item.Value,
+		Sort:      item.Sort,
+		IsDefault: item.IsDefault,
+		Status:    item.Status,
+		Color:     item.Color,
+		Remark:    item.Remark,
+	}
+	err := withTransaction(ctx, dr.client, func(_ context.Context, tx *gorm.DB) error {
+		if err := lockType(tx, item.TypeID); err != nil {
 			return err
 		}
-		if !typeExists {
-			return domain.ErrDictTypeNotFound
-		}
-
-		valueExists, err := tx.DictItem.Query().
-			Where(dictitem.And(dictitem.TypeID(dictItem.TypeID), dictitem.Value(dictItem.Value))).
-			Exist(ctx)
-		if err != nil {
-			return err
-		}
-		if valueExists {
-			return domain.ErrDictItemValueExists
-		}
-
-		labelExists, err := tx.DictItem.Query().
-			Where(dictitem.And(dictitem.TypeID(dictItem.TypeID), dictitem.LabelEQ(dictItem.Label))).
-			Exist(ctx)
-		if err != nil {
-			return err
-		}
-		if labelExists {
-			return domain.ErrDictItemLabelExists
-		}
-
-		if dictItem.IsDefault {
-			if _, err = tx.DictItem.Update().
-				Where(dictitem.And(dictitem.TypeID(dictItem.TypeID), dictitem.IsDefault(true))).
-				SetIsDefault(false).
-				Save(ctx); err != nil {
+		if item.IsDefault {
+			if err := clearDefault(tx, item.TypeID); err != nil {
 				return err
 			}
 		}
-
-		now := time.Now()
-		dictItem.CreatedAt = now
-		dictItem.UpdatedAt = now
-
-		created, err := tx.DictItem.
-			Create().
-			SetTypeID(dictItem.TypeID).
-			SetLabel(dictItem.Label).
-			SetValue(dictItem.Value).
-			SetSort(dictItem.Sort).
-			SetIsDefault(dictItem.IsDefault).
-			SetStatus(domainStatusToDictItemStatus(dictItem.Status)).
-			SetNillableColor(&dictItem.Color).
-			SetNillableRemark(&dictItem.Remark).
-			SetCreatedAt(dictItem.CreatedAt).
-			SetUpdatedAt(dictItem.UpdatedAt).
-			Save(ctx)
-		if err != nil {
-			return dictItemWriteError(err)
-		}
-
-		dictItem.ID = created.ID
-		return nil
+		return dictItemWriteError(tx.Create(&row).Error)
 	})
+	if err == nil {
+		*item = *dr.convertDictItemToDomain(&row)
+	}
+	return err
 }
 
-func (dr *entDictRepository) GetItemByID(ctx context.Context, id string) (*domain.DictItem, error) {
-	entItem, err := clientFromContext(ctx, dr.client).DictItem.
-		Query().
-		Where(dictitem.ID(id)).
-		First(ctx)
-
-	if err != nil {
-		if ent.IsNotFound(err) {
-			return nil, domain.ErrDictItemNotFound
-		}
-		return nil, err
+func (dr *dictRepository) GetItemByID(ctx context.Context, id string) (*domain.DictItem, error) {
+	var row model.DictItem
+	err := clientFromContext(ctx, dr.client).Take(&row, "id = ?", id).Error
+	if notFound(err) {
+		return nil, domain.ErrDictItemNotFound
 	}
-
-	return dr.convertEntDictItemToDomain(entItem), nil
-}
-
-func (dr *entDictRepository) FetchItems(ctx context.Context, params domain.DictItemQueryParams) (*domain.PagedResult[*domain.DictItem], error) {
-	query := clientFromContext(ctx, dr.client).DictItem.Query()
-
-	if params.TypeID != "" {
-		query = query.Where(dictitem.TypeID(params.TypeID))
-	} else if params.TypeCode != "" {
-		dictType, err := clientFromContext(ctx, dr.client).DictType.Query().
-			Where(dicttype.Code(params.TypeCode)).
-			First(ctx)
-		if err != nil {
-			if ent.IsNotFound(err) {
-				return domain.NewPagedResult([]*domain.DictItem{}, 0, params.Page, params.PageSize), nil
-			}
-			return nil, err
-		}
-		query = query.Where(dictitem.TypeID(dictType.ID))
-	}
-
-	if params.Label != "" {
-		query = query.Where(dictitem.LabelContains(params.Label))
-	}
-	if params.Value != "" {
-		query = query.Where(dictitem.ValueContains(params.Value))
-	}
-	if params.Status != "" {
-		query = query.Where(dictitem.StatusEQ(domainStatusToDictItemStatus(params.Status)))
-	}
-	if params.Keyword != "" {
-		query = query.Where(
-			dictitem.Or(
-				dictitem.LabelContains(params.Keyword),
-				dictitem.ValueContains(params.Keyword),
-			),
-		)
-	}
-
-	total, err := query.Clone().Count(ctx)
 	if err != nil {
 		return nil, err
 	}
+	return dr.convertDictItemToDomain(&row), nil
+}
 
-	if params.SortBy != "" {
-		query = query.Order(ApplySorting(params.SortBy, params.Order, map[string]string{
-			"label": dictitem.FieldLabel,
-			"value": dictitem.FieldValue,
-			"sort":  dictitem.FieldSort,
-		}, dictitem.FieldCreatedAt))
+func (dr *dictRepository) FetchItems(ctx context.Context, p domain.DictItemQueryParams) (*domain.PagedResult[*domain.DictItem], error) {
+	q := clientFromContext(ctx, dr.client).Model(&model.DictItem{})
+	if p.TypeID != "" {
+		q = q.Where("type_id = ?", p.TypeID)
+	} else if p.TypeCode != "" {
+		q = q.Where("type_id IN (SELECT id FROM dict_types WHERE code = ?)", p.TypeCode)
+	}
+	if p.Label != "" {
+		q = q.Where("label LIKE ? ESCAPE '!'", contains(p.Label))
+	}
+	if p.Value != "" {
+		q = q.Where("value LIKE ? ESCAPE '!'", contains(p.Value))
+	}
+	if p.Status != "" {
+		q = q.Where("status = ?", p.Status)
+	}
+	if p.Keyword != "" {
+		q = q.Where("(label LIKE ? ESCAPE '!' OR value LIKE ? ESCAPE '!')", contains(p.Keyword), contains(p.Keyword))
+	}
+	var total int64
+	if err := q.Count(&total).Error; err != nil {
+		return nil, err
+	}
+	if p.SortBy != "" {
+		q = q.Order(ApplySorting(p.SortBy, p.Order, map[string]string{"label": "label", "value": "value", "sort": "sort"}, "sort"))
 	} else {
-		query = query.Order(ent.Asc(dictitem.FieldSort), ent.Desc(dictitem.FieldCreatedAt))
+		q = q.Order("sort, created_at DESC")
 	}
-
-	offset, limit := params.Paginate()
-	entItems, err := query.Offset(offset).Limit(limit).All(ctx)
-	if err != nil {
+	offset, limit := p.Paginate()
+	var rows []*model.DictItem
+	if err := q.Order("id").Offset(offset).Limit(limit).Find(&rows).Error; err != nil {
 		return nil, err
 	}
-
-	return domain.NewPagedResult(mapSlice(entItems, dr.convertEntDictItemToDomain), total, params.Page, params.PageSize), nil
+	return domain.NewPagedResult(mapSlice(rows, dr.convertDictItemToDomain), int(total), p.Page, p.PageSize), nil
 }
 
-func (dr *entDictRepository) UpdateItem(ctx context.Context, id string, updates domain.UpdateDictItemRequest) error {
-	return withEntTransaction(ctx, dr.client, func(ctx context.Context, tx *ent.Tx) error {
-		currentItem, err := tx.DictItem.Query().Where(dictitem.ID(id)).First(ctx)
-		if err != nil {
-			if ent.IsNotFound(err) {
-				return domain.ErrDictItemNotFound
-			}
-			return err
+func (dr *dictRepository) UpdateItem(ctx context.Context, id string, u domain.UpdateDictItemRequest) error {
+	return withTransaction(ctx, dr.client, func(ctx context.Context, tx *gorm.DB) error {
+		values := map[string]any{}
+		if u.Label != nil {
+			values["label"] = *u.Label
 		}
-
-		updateQuery := tx.DictItem.UpdateOneID(id)
-
-		if updates.Value != nil && *updates.Value != currentItem.Value {
-			valueExists, err := tx.DictItem.Query().
-				Where(dictitem.And(
-					dictitem.TypeID(currentItem.TypeID),
-					dictitem.Value(*updates.Value),
-					dictitem.Not(dictitem.ID(id)),
-				)).
-				Exist(ctx)
-			if err != nil {
-				return err
-			}
-			if valueExists {
-				return domain.ErrDictItemValueExists
-			}
-			updateQuery = updateQuery.SetValue(*updates.Value)
+		if u.Value != nil {
+			values["value"] = *u.Value
 		}
-
-		if updates.Label != nil && *updates.Label != currentItem.Label {
-			labelExists, err := tx.DictItem.Query().
-				Where(dictitem.And(
-					dictitem.TypeID(currentItem.TypeID),
-					dictitem.LabelEQ(*updates.Label),
-					dictitem.Not(dictitem.ID(id)),
-				)).
-				Exist(ctx)
-			if err != nil {
-				return err
-			}
-			if labelExists {
-				return domain.ErrDictItemLabelExists
-			}
-			updateQuery = updateQuery.SetLabel(*updates.Label)
+		if u.Sort != nil {
+			values["sort"] = *u.Sort
 		}
-
-		if updates.Sort != nil {
-			updateQuery = updateQuery.SetSort(*updates.Sort)
+		if u.Status != nil {
+			values["status"] = *u.Status
 		}
-		if updates.Status != nil {
-			updateQuery = updateQuery.SetStatus(domainStatusToDictItemStatus(*updates.Status))
+		if u.Color != nil {
+			values["color"] = *u.Color
 		}
-		if updates.Color != nil {
-			updateQuery = updateQuery.SetColor(*updates.Color)
+		if u.Remark != nil {
+			values["remark"] = *u.Remark
 		}
-		if updates.Remark != nil {
-			updateQuery = updateQuery.SetRemark(*updates.Remark)
-		}
-
-		if updates.IsDefault != nil {
-			if *updates.IsDefault && !currentItem.IsDefault {
-				if _, err = tx.DictItem.Update().
-					Where(dictitem.And(
-						dictitem.TypeID(currentItem.TypeID),
-						dictitem.IsDefault(true),
-						dictitem.Not(dictitem.ID(id)),
-					)).
-					SetIsDefault(false).
-					Save(ctx); err != nil {
+		if u.IsDefault != nil {
+			if *u.IsDefault {
+				item, err := dr.GetItemByID(ctx, id)
+				if err != nil {
+					return err
+				}
+				if err = lockType(tx, item.TypeID); err != nil {
+					return err
+				}
+				if err = clearDefault(tx, item.TypeID); err != nil {
 					return err
 				}
 			}
-			updateQuery = updateQuery.SetIsDefault(*updates.IsDefault)
+			values["is_default"] = *u.IsDefault
 		}
-
-		_, err = updateQuery.Save(ctx)
-		return dictItemWriteError(err)
+		result := tx.Model(&model.DictItem{}).Where("id = ?", id).Updates(values)
+		return dictItemWriteError(affected(result, domain.ErrDictItemNotFound))
 	})
 }
 
@@ -480,39 +299,18 @@ func dictItemWriteError(err error) error {
 	}
 }
 
-func (dr *entDictRepository) DeleteItem(ctx context.Context, id string) error {
-	err := clientFromContext(ctx, dr.client).DictItem.DeleteOneID(id).Exec(ctx)
-	if err != nil {
-		if ent.IsNotFound(err) {
-			return domain.ErrDictItemNotFound
-		}
-		return err
-	}
-	return nil
+func (dr *dictRepository) DeleteItem(ctx context.Context, id string) error {
+	return affected(clientFromContext(ctx, dr.client).Delete(&model.DictItem{}, "id = ?", id), domain.ErrDictItemNotFound)
 }
 
-func (dr *entDictRepository) GetItemsByTypeCode(ctx context.Context, typeCode string, status string) ([]*domain.DictItem, error) {
-	dictType, err := clientFromContext(ctx, dr.client).DictType.Query().
-		Where(dicttype.Code(typeCode)).
-		First(ctx)
-	if err != nil {
-		if ent.IsNotFound(err) {
-			return []*domain.DictItem{}, nil
-		}
-		return nil, err
-	}
-
-	query := clientFromContext(ctx, dr.client).DictItem.Query().Where(dictitem.TypeID(dictType.ID))
-
+func (dr *dictRepository) GetItemsByTypeCode(ctx context.Context, code, status string) ([]*domain.DictItem, error) {
 	if status == "" {
 		status = constants.StatusActive
 	}
-	query = query.Where(dictitem.StatusEQ(domainStatusToDictItemStatus(status)))
-
-	entItems, err := query.Order(ent.Asc(dictitem.FieldSort), ent.Desc(dictitem.FieldCreatedAt)).All(ctx)
+	var rows []*model.DictItem
+	err := clientFromContext(ctx, dr.client).Where("type_id IN (SELECT id FROM dict_types WHERE code = ?) AND status = ?", code, status).Order("sort, created_at DESC").Find(&rows).Error
 	if err != nil {
 		return nil, err
 	}
-
-	return mapSlice(entItems, dr.convertEntDictItemToDomain), nil
+	return mapSlice(rows, dr.convertDictItemToDomain), nil
 }

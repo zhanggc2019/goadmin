@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"shadmin/ent"
+	"shadmin/internal/model"
 )
 
 func assertStrPtrEq(t *testing.T, field string, got *string, want string) {
@@ -17,12 +17,12 @@ func assertStrPtrEq(t *testing.T, field string, got *string, want string) {
 	}
 }
 
-func TestEntMenuToDomain_MapsEveryField(t *testing.T) {
+func TestMenuToDomain_MapsEveryField(t *testing.T) {
 	parentID := "parent-1"
 	created := time.Now().Add(-time.Hour).Truncate(time.Second)
 	updated := time.Now().Truncate(time.Second)
 
-	m := &ent.Menu{
+	m := &model.Menu{
 		ID:          "menu-1",
 		Name:        "用户管理",
 		Sequence:    7,
@@ -39,15 +39,14 @@ func TestEntMenuToDomain_MapsEveryField(t *testing.T) {
 		ParentID:    &parentID,
 		CreatedAt:   created,
 		UpdatedAt:   updated,
-		Edges: ent.MenuEdges{
-			APIResources: []*ent.ApiResource{
-				{ID: "GET:/api/v1/users"},
-				{ID: "POST:/api/v1/users"},
-			},
+
+		APIResources: []*model.APIResource{
+			{ID: "GET:/api/v1/users"},
+			{ID: "POST:/api/v1/users"},
 		},
 	}
 
-	got := entMenuToDomain(m)
+	got := menuToDomain(m)
 
 	if got.ID != m.ID || got.Name != m.Name || got.Sequence != m.Sequence {
 		t.Fatalf("identity fields not mapped: %+v", got)
@@ -81,8 +80,8 @@ func TestEntMenuToDomain_MapsEveryField(t *testing.T) {
 	}
 }
 
-func TestEntMenuToDomain_EmptyNullableFieldsBecomeNil(t *testing.T) {
-	got := entMenuToDomain(&ent.Menu{ID: "menu-1"})
+func TestMenuToDomain_EmptyNullableFieldsBecomeNil(t *testing.T) {
+	got := menuToDomain(&model.Menu{ID: "menu-1"})
 
 	if got.Path != nil || got.Component != nil || got.RouteName != nil ||
 		got.Query != nil || got.Permissions != nil {

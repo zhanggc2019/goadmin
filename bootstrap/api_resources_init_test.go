@@ -5,16 +5,16 @@ import (
 	"net/http"
 	"testing"
 
-	"shadmin/ent/apiresource"
-	"shadmin/ent/menu"
-	"shadmin/repository"
-
 	"github.com/gin-gonic/gin"
+	"gorm.io/gorm"
+
+	"shadmin/internal/model"
+	"shadmin/repository"
 )
 
 func TestInitApiResourcesBumpsGenerationOnlyWhenInventoryChanges(t *testing.T) {
 	gin.SetMode(gin.TestMode)
-	client := newTestEntClient(t)
+	client := newTestDB(t)
 	if err := repository.EnsureAuthorizationState(context.Background(), client); err != nil {
 		t.Fatalf("ensure authorization state: %v", err)
 	}
@@ -60,17 +60,17 @@ func TestInitApiResourcesBumpsGenerationOnlyWhenInventoryChanges(t *testing.T) {
 		t.Fatalf("generation after route change = %d, want %d", changedGeneration, firstGeneration+1)
 	}
 
-	if exists, err := client.ApiResource.Query().Where(apiresource.MethodEQ(http.MethodGet), apiresource.PathEQ("/api/v1/first")).Exist(ctx); err != nil || exists {
+	if exists, err := hasRoute(client, "/api/v1/first"); err != nil || exists {
 		t.Fatalf("old API resource exists = %v, err = %v; want deleted", exists, err)
 	}
-	if exists, err := client.ApiResource.Query().Where(apiresource.MethodEQ(http.MethodGet), apiresource.PathEQ("/api/v1/second")).Exist(ctx); err != nil || !exists {
+	if exists, err := hasRoute(client, "/api/v1/second"); err != nil || !exists {
 		t.Fatalf("new API resource exists = %v, err = %v; want present", exists, err)
 	}
 }
 
 func TestInitApiResourcesRestoresOnlyAssociationsForRetainedRoutes(t *testing.T) {
 	gin.SetMode(gin.TestMode)
-	client := newTestEntClient(t)
+	client := newTestDB(t)
 	ctx := context.Background()
 	if err := repository.EnsureAuthorizationState(ctx, client); err != nil {
 		t.Fatalf("ensure authorization state: %v", err)
@@ -85,14 +85,7 @@ func TestInitApiResourcesRestoresOnlyAssociationsForRetainedRoutes(t *testing.T)
 	}
 
 	const menuID = "reports"
-	if err := client.Menu.Create().
-		SetID(menuID).
-		SetName("Reports").
-		SetType("menu").
-		SetVisible("show").
-		SetStatus("active").
-		AddAPIResourceIDs("GET:/api/v1/retained", "GET:/api/v1/removed").
-		Exec(ctx); err != nil {
+	if err := client.WithContext(ctx).Omit("APIResources.*").Create(&model.Menu{ID: menuID, Name: "Reports", Type: "menu", Visible: "show", Status: "active", APIResources: []*model.APIResource{{ID: "GET:/api/v1/retained"}, {ID: "GET:/api/v1/removed"}}}).Error; err != nil {
 		t.Fatalf("create menu and API resource bindings: %v", err)
 	}
 
@@ -104,11 +97,18 @@ func TestInitApiResourcesRestoresOnlyAssociationsForRetainedRoutes(t *testing.T)
 		t.Fatalf("rebuild changed route inventory: %v", err)
 	}
 
-	storedMenu, err := client.Menu.Query().Where(menu.ID(menuID)).WithAPIResources().Only(ctx)
+	var storedMenu model.Menu
+	err := client.Preload("APIResources").Take(&storedMenu, "id = ?", menuID).Error
 	if err != nil {
 		t.Fatalf("read restored menu: %v", err)
 	}
-	if len(storedMenu.Edges.APIResources) != 1 || storedMenu.Edges.APIResources[0].ID != "GET:/api/v1/retained" {
-		t.Fatalf("restored API resources = %v, want only retained route", storedMenu.Edges.APIResources)
+	if len(storedMenu.APIResources) != 1 || storedMenu.APIResources[0].ID != "GET:/api/v1/retained" {
+		t.Fatalf("restored API resources = %v, want only retained route", storedMenu.APIResources)
 	}
+}
+
+func hasRoute(db *gorm.DB, path string) (bool, error) {
+	var count int64
+	err := db.Model(&model.APIResource{}).Where("method = ? AND path = ?", http.MethodGet, path).Count(&count).Error
+	return count > 0, err
 }

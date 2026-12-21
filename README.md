@@ -13,7 +13,7 @@ English · [简体中文](./README.zh.md)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 [![License](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
-`Gin` · `Ent ORM` · `Casbin` · `shadcn/ui` · `Base UI` · `TanStack Router` · `Tailwind CSS`
+`Gin` · `GORM` · `Casbin` · `shadcn/ui` · `Base UI` · `TanStack Router` · `Tailwind CSS`
 
 </div>
 
@@ -50,8 +50,6 @@ pnpm install --frozen-lockfile
 pnpm build
 cd ..
 
-# Generate the Ent code, which is not committed.
-go generate ./ent
 go run .
 ```
 

@@ -2,17 +2,19 @@ package bootstrap
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"time"
 
+	"gorm.io/gorm"
+
 	"shadmin/internal/casbin"
-	"shadmin/internal/constants"
 	schedulers "shadmin/internal/scheduler"
 	"shadmin/repository"
 )
 
 func TestAuthorizationGenerationHookTriggersAfterCommit(t *testing.T) {
-	client := newTestEntClient(t)
+	client := newTestDB(t)
 	ctx := context.Background()
 	if err := repository.EnsureAuthorizationState(ctx, client); err != nil {
 		t.Fatalf("ensure authorization state: %v", err)
@@ -26,19 +28,14 @@ func TestAuthorizationGenerationHookTriggersAfterCommit(t *testing.T) {
 	scheduler.Start(ctx)
 	t.Cleanup(scheduler.Stop)
 
-	tx, err := client.Tx(ctx)
+	err := repository.WithAuthorizationTx(ctx, client, func(_ context.Context, _ *gorm.DB) error {
+		if _, loaded := manager.CurrentGeneration(); loaded {
+			t.Fatal("snapshot refreshed before commit")
+		}
+		return nil
+	})
 	if err != nil {
-		t.Fatalf("begin transaction: %v", err)
-	}
-	if err := tx.AuthzState.UpdateOneID(constants.AuthorizationStateID).AddGeneration(1).Exec(ctx); err != nil {
-		_ = tx.Rollback()
-		t.Fatalf("bump generation: %v", err)
-	}
-	if _, loaded := manager.CurrentGeneration(); loaded {
-		t.Fatal("snapshot was refreshed before authorization transaction committed")
-	}
-	if err := tx.Commit(); err != nil {
-		t.Fatalf("commit: %v", err)
+		t.Fatal(err)
 	}
 
 	deadline := time.Now().Add(2 * time.Second)
@@ -53,7 +50,7 @@ func TestAuthorizationGenerationHookTriggersAfterCommit(t *testing.T) {
 }
 
 func TestAuthorizationGenerationHookDoesNotTriggerOnRollback(t *testing.T) {
-	client := newTestEntClient(t)
+	client := newTestDB(t)
 	ctx := context.Background()
 	if err := repository.EnsureAuthorizationState(ctx, client); err != nil {
 		t.Fatalf("ensure authorization state: %v", err)
@@ -67,16 +64,10 @@ func TestAuthorizationGenerationHookDoesNotTriggerOnRollback(t *testing.T) {
 	scheduler.Start(ctx)
 	t.Cleanup(scheduler.Stop)
 
-	tx, err := client.Tx(ctx)
-	if err != nil {
-		t.Fatalf("begin transaction: %v", err)
-	}
-	if err := tx.AuthzState.UpdateOneID(constants.AuthorizationStateID).AddGeneration(1).Exec(ctx); err != nil {
-		_ = tx.Rollback()
-		t.Fatalf("bump generation: %v", err)
-	}
-	if err := tx.Rollback(); err != nil {
-		t.Fatalf("rollback: %v", err)
+	rollback := errors.New("rollback")
+	err := repository.WithAuthorizationTx(ctx, client, func(_ context.Context, _ *gorm.DB) error { return rollback })
+	if !errors.Is(err, rollback) {
+		t.Fatal(err)
 	}
 
 	time.Sleep(100 * time.Millisecond)

@@ -3,12 +3,19 @@ package repository
 import (
 	"database/sql"
 	"testing"
+
+	_ "github.com/go-sql-driver/mysql"
+	_ "github.com/jackc/pgx/v5/stdlib"
 )
 
 // The DSN must refer to the disposable CI database; never use a business database.
 func resetTestDatabase(t *testing.T, driver, dsn string) {
 	t.Helper()
-	db, err := sql.Open(driver, dsn)
+	sqlDriver := driver
+	if driver == "postgres" {
+		sqlDriver = "pgx"
+	}
+	db, err := sql.Open(sqlDriver, dsn)
 	if err != nil {
 		t.Fatal(err)
 	}

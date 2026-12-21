@@ -6,7 +6,6 @@ import (
 	"testing"
 
 	"shadmin/domain"
-	"shadmin/ent"
 )
 
 func TestRoleRepositoryUpdateMapsDuplicateName(t *testing.T) {
@@ -42,7 +41,7 @@ func TestRoleRepositoryUpdatePreservesMenuConstraintError(t *testing.T) {
 
 	role.MenuIDs = []string{"missing-menu"}
 	err := repo.Update(ctx, role)
-	if !ent.IsConstraintError(err) || errors.Is(err, domain.ErrRoleNameExists) {
+	if !isForeignKeyError(err) || errors.Is(err, domain.ErrRoleNameExists) {
 		t.Fatalf("missing menu error = %v; want original constraint error", err)
 	}
 	assertAuthorizationGeneration(t, ctx, client, 1)

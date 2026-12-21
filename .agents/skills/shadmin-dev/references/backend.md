@@ -1,6 +1,6 @@
 # Backend Patterns
 
-Go/Gin/Ent. Reference implementation: Department (`domain/department.go`, `repository/department_repository.go`, `usecase/department_usecase.go`, `api/controller/department_controller.go`).
+Go/Gin/GORM. Reference implementation: Department (`domain/department.go`, `repository/department_repository.go`, `usecase/department_usecase.go`, `api/controller/department_controller.go`).
 
 ## Domain (`domain/<resource>.go`)
 
@@ -14,22 +14,20 @@ Contracts first; everything else implements them.
 - Sentinel errors: `ErrXNotFound`, `ErrXNameExists`, ... Swagger alias: `type XPagedResult = PagedResult[*X]`.
 - Helpers (`domain/response.go`): `RespSuccess(data)`, `RespError(msg|err)`, `NewPagedResult(list, total, page, pageSize)` (empty list serializes as `[]`).
 
-## Ent schema (`ent/schema/<resource>.go`)
+## GORM models
 
-- ID: `field.String("id").DefaultFunc(func() string { return xid.New().String() }).Unique().Immutable()`.
-- `created_at`: `Default(time.Now).Immutable()`; `updated_at`: `Default(time.Now).UpdateDefault(time.Now)`.
-- Status: `field.Enum("status").Values("active","inactive").Default("active")`. Optional text: `.Default("")`.
-- Declare edges, unique/filter indexes (`index.Fields("name","parent_id").Unique()`).
-- Run `go generate ./ent`. Schema definitions and `ent/generate.go` are committed; generated Ent output is not. See the [generated-file policy](../../../CONTRIBUTING.md#generated-files).
+- Keep persistence structs and GORM tags in `internal/model/`. Use string XIDs for generated IDs, explicit field sizes and named indexes.
+- Register models in dependency order in `internal/database/migrate.go`. Only add missing tables, columns and indexes. Test both new and upgraded databases.
+- Use parameterized queries, allowlisted ordering, and explicit update maps to preserve zero values. Don't pass external input as SQL or save arbitrary associations.
 
 ## Repository
 
-- Struct holds `*ent.Client`; `NewXRepository(client)` returns the domain interface; conversion via package funcs like `entDepartmentToDomain`.
-- Not found: `ent.IsNotFound(err)` → domain sentinel (`ErrXNotFound`) on **every** single-row read/update, so callers can tell "absent" from "database failure". Unique violations: match the specific columns/index with `isUniqueConstraintOn` → `ErrXExists`, including write-time conflicts after prechecks; preserve unrelated constraint errors.
+- Struct holds `*gorm.DB`; `NewXRepository(client)` returns the domain interface; conversion via package funcs like `departmentToDomain`.
+- Not found: `notFound(err)` → domain sentinel (`ErrXNotFound`) on **every** single-row read/update, so callers can tell "absent" from "database failure". Unique violations: match the specific columns/index with `isUniqueConstraintOn` → `ErrXExists`, including write-time conflicts after prechecks; preserve unrelated constraint errors.
 - List: `filter.Paginate()` for offset/limit; count on a cloned query before applying them; sort with `ApplySorting(sortBy, order, fieldMap, defaultField)` (`repository/helpers.go`); `buildTree`/`mapSlice` for trees/conversion.
 - Update: set only non-nil pointer fields.
 - Wrap other errors `fmt.Errorf("...: %w", err)`.
-- Every Ent-backed repository query uses `clientFromContext(ctx, r.client)`, never bare `r.client`, so it joins a `UnitOfWork` transaction when one is in `ctx`. Writes that need a transaction use `withEntTransaction` / `WithAuthorizationTx`, not a hand-rolled `client.Tx`.
+- Every GORM-backed repository query uses `clientFromContext(ctx, r.client)`, never bare `r.client`, so it joins a `UnitOfWork` transaction when one is in `ctx`. Writes that need a transaction use `withTransaction` / `WithAuthorizationTx`, not a hand-rolled `client.Begin`.
 - Lists that are a bounded, complete set (menus, departments) return everything and do not paginate.
 
 ## Usecase

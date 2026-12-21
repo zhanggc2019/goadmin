@@ -28,7 +28,6 @@ import (
 // @description				Type "Bearer" followed by a space and JWT token.
 //
 //go:generate swag init
-//go:generate go run -mod=mod entgo.io/ent/cmd/ent generate ./ent/schema
 func main() {
 	os.Exit(cmd.Run())
 }

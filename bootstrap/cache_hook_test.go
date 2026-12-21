@@ -2,31 +2,38 @@ package bootstrap
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
 
-	"shadmin/ent"
-	"shadmin/internal/auth"
-	"shadmin/internal/entdb"
-
 	cacher "github.com/ahaodev/go-cache"
+	"gorm.io/gorm"
+
+	"shadmin/domain"
+	"shadmin/internal/auth"
+	"shadmin/internal/database"
+	"shadmin/internal/model"
+	"shadmin/repository"
 )
 
-func newTestEntClient(t *testing.T) *ent.Client {
+func newTestDB(t *testing.T) *gorm.DB {
 	t.Helper()
 
 	name := strings.NewReplacer("/", "_", " ", "_").Replace(t.Name())
-	client, err := entdb.OpenSQLiteClient(fmt.Sprintf("file:%s?mode=memory&cache=shared&_fk=1", name))
+	client, err := database.OpenSQLite(fmt.Sprintf("file:%s?mode=memory&cache=shared", name))
 	if err != nil {
-		t.Fatalf("open ent client: %v", err)
+		t.Fatalf("open test database: %v", err)
 	}
-	t.Cleanup(func() { _ = client.Close() })
+	t.Cleanup(func() { _ = database.Close(client) })
 
-	if err := client.Schema.Create(context.Background()); err != nil {
+	if err := database.Migrate(client.WithContext(context.Background())); err != nil {
 		t.Fatalf("create schema: %v", err)
+	}
+	if err := repository.EnsureAuthorizationState(t.Context(), client); err != nil {
+		t.Fatal(err)
 	}
 	return client
 }
@@ -46,14 +53,14 @@ func (l *countingLoader) callCount() int32 { return l.calls.Load() }
 type cacheFixture struct {
 	cache  *auth.Cache
 	loader *countingLoader
-	client *ent.Client
+	client *gorm.DB
 	ctx    context.Context
 }
 
 func newCacheFixture(t *testing.T) *cacheFixture {
 	t.Helper()
 
-	client := newTestEntClient(t)
+	client := newTestDB(t)
 	loader := &countingLoader{status: "active"}
 	cache := auth.NewUserStatusCacher(loader, cacher.NewMemoryCache(cacher.MemoryConfig{}), time.Minute)
 
@@ -65,7 +72,7 @@ func newCacheFixture(t *testing.T) *cacheFixture {
 
 func (f *cacheFixture) createUser(t *testing.T, id string) {
 	t.Helper()
-	if err := f.client.User.Create().SetID(id).SetUsername(id).Exec(f.ctx); err != nil {
+	if err := f.client.Create(&model.User{ID: id, Username: id}).Error; err != nil {
 		t.Fatalf("create user %s: %v", id, err)
 	}
 }
@@ -87,23 +94,21 @@ func TestUserStatusCacheHook_InvalidatesAfterCommit(t *testing.T) {
 	f.prime(t, "u1")
 
 	// 提交前不得失效，避免并发请求用旧值回填。
-	tx, err := f.client.Tx(f.ctx)
+	err := repository.NewUnitOfWork(f.client).Do(f.ctx, func(ctx context.Context) error {
+		if err := repository.NewUserRepository(f.client).UpdateWithAuthorization(ctx, &domain.User{ID: "u1", Username: "u1", Status: "inactive"}); err != nil {
+			return err
+		}
+		if _, err := f.cache.Get(f.ctx, "u1"); err != nil {
+			return err
+		}
+		if got := f.loader.callCount(); got != 1 {
+			t.Fatalf("invalidated before commit: %d", got)
+		}
+		f.loader.status = "inactive"
+		return nil
+	})
 	if err != nil {
-		t.Fatalf("begin tx: %v", err)
-	}
-	if err := tx.User.UpdateOneID("u1").SetStatus("inactive").Exec(f.ctx); err != nil {
-		t.Fatalf("update in tx: %v", err)
-	}
-	if _, err := f.cache.Get(f.ctx, "u1"); err != nil {
-		t.Fatalf("get during tx: %v", err)
-	}
-	if got := f.loader.callCount(); got != 1 {
-		t.Fatalf("cache invalidated before commit: loader calls = %d, want 1", got)
-	}
-
-	f.loader.status = "inactive"
-	if err := tx.Commit(); err != nil {
-		t.Fatalf("commit: %v", err)
+		t.Fatal(err)
 	}
 
 	status, err := f.cache.Get(f.ctx, "u1")
@@ -123,15 +128,15 @@ func TestUserStatusCacheHook_DoesNotInvalidateOnRollback(t *testing.T) {
 	f.createUser(t, "u1")
 	f.prime(t, "u1")
 
-	tx, err := f.client.Tx(f.ctx)
-	if err != nil {
-		t.Fatalf("begin tx: %v", err)
-	}
-	if err := tx.User.UpdateOneID("u1").SetStatus("inactive").Exec(f.ctx); err != nil {
-		t.Fatalf("update in tx: %v", err)
-	}
-	if err := tx.Rollback(); err != nil {
-		t.Fatalf("rollback: %v", err)
+	rollback := errors.New("rollback")
+	err := repository.NewUnitOfWork(f.client).Do(f.ctx, func(ctx context.Context) error {
+		if err := repository.NewUserRepository(f.client).UpdateWithAuthorization(ctx, &domain.User{ID: "u1", Username: "u1", Status: "inactive"}); err != nil {
+			return err
+		}
+		return rollback
+	})
+	if !errors.Is(err, rollback) {
+		t.Fatal(err)
 	}
 
 	if _, err := f.cache.Get(f.ctx, "u1"); err != nil {
@@ -152,7 +157,7 @@ func TestUserStatusCacheHook_InvalidatesBulkTargets(t *testing.T) {
 		t.Fatalf("loader calls after priming = %d, want 2", got)
 	}
 
-	if err := f.client.User.Update().SetStatus("inactive").Exec(f.ctx); err != nil {
+	if err := f.client.Model(&model.User{}).Where("status = ?", "active").Update("status", "inactive").Error; err != nil {
 		t.Fatalf("bulk update: %v", err)
 	}
 

@@ -4,7 +4,7 @@
 
 ## 边界与装配
 
-后端使用 Gin 处理 HTTP、Ent 访问数据库、Casbin 执行授权。领域契约将框架和基础设施隔离在业务逻辑之外。
+后端使用 Gin 处理 HTTP、GORM 访问数据库、Casbin 执行授权。领域契约将框架和基础设施隔离在业务逻辑之外。
 
 ```mermaid
 flowchart LR
@@ -12,7 +12,7 @@ flowchart LR
     Controller --> Contracts
     Usecase --> Contracts[Domain 接口]
     Repository -. 实现 .-> Contracts
-    Repository --> Ent --> DB[(数据库)]
+    Repository --> GORM --> DB[(数据库)]
     Infrastructure -. 实现 .-> Contracts
 ```
 
@@ -22,8 +22,8 @@ flowchart LR
 | ---------------------------------------------------------------------- | --------------------------------------- |
 | [domain/](../../domain/)                                               | 实体、DTO、接口、错误、请求与响应契约   |
 | [usecase/](../../usecase/)                                             | 业务规则、校验和超时                    |
-| [repository/](../../repository/)                                       | 数据访问和领域实体与 Ent 的转换         |
-| [ent/schema/](../../ent/schema/)                                       | 数据库模型；其余 Ent 代码由工具生成     |
+| [repository/](../../repository/)                                       | 数据访问和领域实体与 GORM 的转换         |
+| [internal/model/](../../internal/model/)                                       | 数据库模型及关联表     |
 | [api/controller/](../../api/controller/)                               | HTTP 解析、用例调用和错误到状态码的映射 |
 | [api/route/](../../api/route/) 与 [middleware/](../../api/middleware/) | 路由注册和独立的访问控制关卡            |
 | [bootstrap/usecases.go](../../bootstrap/usecases.go)                   | 仓储 → 用例装配                         |
@@ -51,7 +51,7 @@ flowchart TD
 
 ## 授权与菜单
 
-Ent 中的用户、角色、菜单和 API 资源关系是授权事实的来源。各进程据此构建本地 Casbin 快照：
+GORM 中的用户、角色、菜单和 API 资源关系是授权事实的来源。各进程据此构建本地 Casbin 快照：
 
 1. 启动时扫描 Gin 路由，生成 ID 为 `METHOD:/path` 的 API 资源。
 2. 菜单和按钮绑定 API 资源，角色获得菜单，用户获得角色。
@@ -82,7 +82,7 @@ routes/ → features/ → query hooks → services/ → apiClient → API
 
 数据库、存储和缓存通过 [.env.example](../../.env.example) 中的配置选择：
 
-- Ent 支持 SQLite、PostgreSQL 和 MySQL。
+- GORM 支持 SQLite、PostgreSQL 和 MySQL。
 - 文件存储通过 `domain.FileRepository` 对接本地磁盘、AWS S3 和 MinIO，后两者共用基于 AWS SDK for Go v2 的实现。
 - 缓存通过契约对接内存或 Redis 实现。
 

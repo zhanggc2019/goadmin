@@ -3,22 +3,22 @@ package repository
 import (
 	"context"
 	"fmt"
-	"strings"
+
+	"gorm.io/gorm"
 
 	"shadmin/domain"
-	"shadmin/ent"
-	"shadmin/ent/useridentity"
+	"shadmin/internal/model"
 )
 
-type entUserIdentityRepository struct {
-	client *ent.Client
+type userIdentityRepository struct {
+	client *gorm.DB
 }
 
-func NewUserIdentityRepository(client *ent.Client) domain.UserIdentityRepository {
-	return &entUserIdentityRepository{client: client}
+func NewUserIdentityRepository(client *gorm.DB) domain.UserIdentityRepository {
+	return &userIdentityRepository{client: client}
 }
 
-func entUserIdentityToDomain(a *ent.UserIdentity) *domain.UserIdentity {
+func userIdentityToDomain(a *model.UserIdentity) *domain.UserIdentity {
 	if a == nil {
 		return nil
 	}
@@ -33,28 +33,24 @@ func entUserIdentityToDomain(a *ent.UserIdentity) *domain.UserIdentity {
 }
 
 // FindByProviderAndSubject 未找到时返回 (nil, nil)。
-func (r *entUserIdentityRepository) FindByProviderAndSubject(ctx context.Context, provider, subject string) (*domain.UserIdentity, error) {
+func (r *userIdentityRepository) FindByProviderAndSubject(ctx context.Context, provider, subject string) (*domain.UserIdentity, error) {
 	if provider == "" || subject == "" {
 		return nil, nil
 	}
 
-	a, err := clientFromContext(ctx, r.client).UserIdentity.Query().
-		Where(
-			useridentity.Provider(provider),
-			useridentity.ProviderSubject(subject),
-		).
-		Only(ctx)
+	var a model.UserIdentity
+	err := clientFromContext(ctx, r.client).Take(&a, "provider = ? AND provider_subject = ?", provider, subject).Error
 	if err != nil {
-		if ent.IsNotFound(err) {
+		if notFound(err) {
 			return nil, nil
 		}
 		return nil, fmt.Errorf("query user identity: %w", err)
 	}
-	return entUserIdentityToDomain(a), nil
+	return userIdentityToDomain(&a), nil
 }
 
 // Upsert 按 (provider, provider_subject) 写入；已存在时只更新 user_id。
-func (r *entUserIdentityRepository) Upsert(ctx context.Context, account *domain.UserIdentity) error {
+func (r *userIdentityRepository) Upsert(ctx context.Context, account *domain.UserIdentity) error {
 	if account == nil {
 		return fmt.Errorf("user identity is nil")
 	}
@@ -62,58 +58,22 @@ func (r *entUserIdentityRepository) Upsert(ctx context.Context, account *domain.
 		return fmt.Errorf("provider and provider_subject are required")
 	}
 
-	existing, err := clientFromContext(ctx, r.client).UserIdentity.Query().
-		Where(
-			useridentity.Provider(account.Provider),
-			useridentity.ProviderSubject(account.ProviderSubject),
-		).
-		Only(ctx)
-	if err != nil && !ent.IsNotFound(err) {
-		return fmt.Errorf("query existing user identity: %w", err)
-	}
-
-	if ent.IsNotFound(err) || existing == nil {
-		created, createErr := clientFromContext(ctx, r.client).UserIdentity.Create().
-			SetUserID(account.UserID).
-			SetProvider(account.Provider).
-			SetProviderSubject(account.ProviderSubject).
-			Save(ctx)
-		if createErr != nil {
-			if isUniqueConstraintError(createErr) {
-				return fmt.Errorf("%w: %w", domain.ErrUserIdentityConflict, createErr)
-			}
-			return fmt.Errorf("create user identity: %w", createErr)
+	db := clientFromContext(ctx, r.client)
+	var row model.UserIdentity
+	err := db.Take(&row, "provider = ? AND provider_subject = ?", account.Provider, account.ProviderSubject).Error
+	switch {
+	case notFound(err):
+		row = model.UserIdentity{UserID: account.UserID, Provider: account.Provider, ProviderSubject: account.ProviderSubject}
+		err = db.Create(&row).Error
+		if isUniqueConstraintError(err) {
+			return fmt.Errorf("%w: %w", domain.ErrUserIdentityConflict, err)
 		}
-		account.ID = created.ID
-		account.CreatedAt = created.CreatedAt
-		account.UpdatedAt = created.UpdatedAt
-		return nil
+	case err == nil:
+		err = affected(db.Model(&row).Update("user_id", account.UserID), gorm.ErrRecordNotFound)
 	}
-
-	return r.updateOne(ctx, existing.ID, account)
-}
-
-// isUniqueConstraintError 仅识别唯一约束冲突，避免其他约束错误触发登录重试。
-func isUniqueConstraintError(err error) bool {
-	if !ent.IsConstraintError(err) {
-		return false
-	}
-	message := strings.ToLower(err.Error())
-	return strings.Contains(message, "unique constraint") ||
-		strings.Contains(message, "unique violation") ||
-		strings.Contains(message, "duplicate key") ||
-		strings.Contains(message, "duplicate entry")
-}
-
-func (r *entUserIdentityRepository) updateOne(ctx context.Context, id string, account *domain.UserIdentity) error {
-	updated, err := clientFromContext(ctx, r.client).UserIdentity.UpdateOneID(id).
-		SetUserID(account.UserID).
-		Save(ctx)
 	if err != nil {
-		return fmt.Errorf("update user identity: %w", err)
+		return fmt.Errorf("save user identity: %w", err)
 	}
-	account.ID = updated.ID
-	account.CreatedAt = updated.CreatedAt
-	account.UpdatedAt = updated.UpdatedAt
+	account.ID, account.CreatedAt, account.UpdatedAt = row.ID, row.CreatedAt, row.UpdatedAt
 	return nil
 }

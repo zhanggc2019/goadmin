@@ -5,104 +5,78 @@ import (
 	"fmt"
 	"time"
 
+	"gorm.io/gorm"
+
 	"shadmin/domain"
-	"shadmin/ent"
-	"shadmin/ent/role"
-	"shadmin/ent/user"
-	"shadmin/ent/userinvitation"
 	"shadmin/internal/constants"
+	"shadmin/internal/model"
 )
 
-type entUserInvitationRepository struct {
-	client *ent.Client
+type userInvitationRepository struct {
+	client *gorm.DB
 }
 
-func NewUserInvitationRepository(client *ent.Client) domain.UserInvitationRepository {
-	return &entUserInvitationRepository{client: client}
+func NewUserInvitationRepository(client *gorm.DB) domain.UserInvitationRepository {
+	return &userInvitationRepository{client: client}
 }
 
-func (r *entUserInvitationRepository) CreateOrRotate(ctx context.Context, account *domain.User, invitation *domain.UserInvitation, roleIDs []string) (*domain.User, error) {
+func (r *userInvitationRepository) CreateOrRotate(ctx context.Context, account *domain.User, invitation *domain.UserInvitation, roleIDs []string) (*domain.User, error) {
 	if account == nil || invitation == nil || account.InvitedAt == nil {
 		return nil, fmt.Errorf("user, invited_at, and invitation are required")
 	}
 
 	var savedUser *domain.User
-	err := WithAuthorizationTx(ctx, r.client, func(txCtx context.Context, tx *ent.Tx) error {
-		client := tx.Client()
-		activeRoles, err := client.Role.Query().
-			Where(role.IDIn(roleIDs...), role.Status(constants.StatusActive)).
-			All(txCtx)
-		if err != nil {
-			return fmt.Errorf("validate invitation roles: %w", err)
+	err := WithAuthorizationTx(ctx, r.client, func(txCtx context.Context, tx *gorm.DB) error {
+		var count int64
+		if err := tx.Model(&model.Role{}).Where("id IN ? AND status = ?", roleIDs, constants.StatusActive).Count(&count).Error; err != nil {
+			return err
 		}
-		if len(roleIDs) == 0 || len(activeRoles) != len(roleIDs) {
+		if len(roleIDs) == 0 || int(count) != len(roleIDs) {
 			return domain.ErrInvitationRoleInvalid
 		}
-
-		existing, err := client.User.Query().
-			Where(
-				user.EmailEqualFold(account.Email),
-				user.SourceEQ(user.Source(constants.UserSourceLocal)),
-			).
-			Only(txCtx)
-
-		var stored *ent.User
+		var stored model.User
+		err := tx.Where("LOWER(email) = LOWER(?) AND source = ?", account.Email, constants.UserSourceLocal).Take(&stored).Error
 		switch {
-		case err == nil:
-			if string(existing.Status) != constants.UserStatusInvited || existing.IsAdmin {
+		case notFound(err):
+			stored = model.User{
+				Username:  account.Username,
+				Email:     &account.Email,
+				Source:    constants.UserSourceLocal,
+				Status:    constants.UserStatusInvited,
+				InvitedAt: account.InvitedAt,
+				InvitedBy: account.InvitedBy,
+			}
+			if err = tx.Create(&stored).Error; isUniqueConstraintError(err) {
 				return domain.ErrUserAlreadyExists
 			}
-
-			update := client.User.UpdateOneID(existing.ID).
-				SetStatus(user.Status(constants.UserStatusInvited)).
-				SetInvitedAt(*account.InvitedAt).
-				SetInvitedBy(account.InvitedBy).
-				ClearRoles().
-				AddRoleIDs(roleIDs...)
-			stored, err = update.Save(txCtx)
 			if err != nil {
-				return fmt.Errorf("update pending invited user: %w", err)
+				return err
 			}
-			if _, err := client.UserInvitation.Update().
-				Where(
-					userinvitation.HasUserWith(user.ID(existing.ID)),
-					userinvitation.AcceptedAtIsNil(),
-					userinvitation.RevokedAtIsNil(),
-				).
-				SetRevokedAt(invitation.CreatedAt).
-				Save(txCtx); err != nil {
-				return fmt.Errorf("revoke previous user invitations: %w", err)
-			}
-		case ent.IsNotFound(err):
-			create := client.User.Create().
-				SetUsername(account.Username).
-				SetEmail(account.Email).
-				SetSource(user.Source(constants.UserSourceLocal)).
-				SetStatus(user.Status(constants.UserStatusInvited)).
-				SetInvitedAt(*account.InvitedAt).
-				SetInvitedBy(account.InvitedBy).
-				AddRoleIDs(roleIDs...)
-			stored, err = create.Save(txCtx)
-			if err != nil {
-				if isUniqueConstraintError(err) {
-					return domain.ErrUserAlreadyExists
-				}
-				return fmt.Errorf("create invited user: %w", err)
-			}
+		case err != nil:
+			return err
 		default:
-			return fmt.Errorf("find existing invited user: %w", err)
+			if stored.Status != constants.UserStatusInvited || stored.IsAdmin {
+				return domain.ErrUserAlreadyExists
+			}
+			if err = tx.Model(&stored).Updates(map[string]any{"invited_at": account.InvitedAt, "invited_by": account.InvitedBy}).Error; err != nil {
+				return err
+			}
+			if err = tx.Model(&model.UserInvitation{}).Where("user_id = ? AND accepted_at IS NULL AND revoked_at IS NULL", stored.ID).Update("revoked_at", invitation.CreatedAt).Error; err != nil {
+				return err
+			}
 		}
-
+		if err = setUserRoles(tx, stored.ID, roleIDs); err != nil {
+			return err
+		}
 		invitation.UserID = stored.ID
-		_, err = client.UserInvitation.Create().
-			SetUserID(stored.ID).
-			SetTokenHash(invitation.TokenHash).
-			SetExpiresAt(invitation.ExpiresAt).
-			SetCreatedBy(invitation.CreatedBy).
-			SetCreatedAt(invitation.CreatedAt).
-			Save(txCtx)
-		if err != nil {
-			return fmt.Errorf("create invitation record: %w", err)
+		if err = tx.Create(&model.UserInvitation{
+			UserID:    stored.ID,
+			TokenHash: invitation.TokenHash,
+			ExpiresAt: invitation.ExpiresAt,
+			CreatedBy: invitation.CreatedBy,
+			CreatedAt: invitation.CreatedAt,
+		}).Error; err != nil {
+			return err
 		}
 
 		savedUser = &domain.User{
@@ -125,47 +99,31 @@ func (r *entUserInvitationRepository) CreateOrRotate(ctx context.Context, accoun
 	return savedUser, nil
 }
 
-func (r *entUserInvitationRepository) Accept(ctx context.Context, tokenHash, username, passwordHash string, now time.Time) error {
-	return WithAuthorizationTx(ctx, r.client, func(txCtx context.Context, tx *ent.Tx) error {
-		invitation, err := tx.UserInvitation.Query().
-			Where(userinvitation.TokenHash(tokenHash)).
-			WithUser().
-			Only(txCtx)
-		if err != nil {
-			if ent.IsNotFound(err) {
-				return domain.ErrInvalidInvitation
-			}
-			return fmt.Errorf("find invitation: %w", err)
-		}
-		if !invitation.AcceptedAt.IsZero() || !invitation.RevokedAt.IsZero() || !now.Before(invitation.ExpiresAt) {
+func (r *userInvitationRepository) Accept(ctx context.Context, tokenHash, username, passwordHash string, now time.Time) error {
+	return WithAuthorizationTx(ctx, r.client, func(txCtx context.Context, tx *gorm.DB) error {
+		var inv model.UserInvitation
+		err := tx.Take(&inv, "token_hash = ?", tokenHash).Error
+		if notFound(err) {
 			return domain.ErrInvalidInvitation
 		}
-
-		invitedUser, err := invitation.Edges.UserOrErr()
 		if err != nil {
-			return fmt.Errorf("load invitation user: %w", err)
+			return err
 		}
-		if invitedUser.Status != user.Status(constants.UserStatusInvited) {
+		if !now.Before(inv.ExpiresAt) {
 			return domain.ErrInvalidInvitation
 		}
-
-		if _, err := tx.UserInvitation.UpdateOneID(invitation.ID).
-			SetAcceptedAt(now).
-			Save(txCtx); err != nil {
-			return fmt.Errorf("consume invitation: %w", err)
+		consume := tx.Model(&inv).Where("accepted_at IS NULL AND revoked_at IS NULL").Update("accepted_at", now)
+		if err := affected(consume, domain.ErrInvalidInvitation); err != nil {
+			return err
 		}
-		if _, err := tx.User.UpdateOneID(invitedUser.ID).
-			SetUsername(username).
-			SetPassword(passwordHash).
-			SetStatus(user.Status(constants.UserStatusActive)).
-			Save(txCtx); err != nil {
-			if isUniqueConstraintError(err) {
-				return domain.ErrUsernameExists
-			}
-			return fmt.Errorf("activate invited user: %w", err)
+		result := tx.Model(&model.User{ID: inv.UserID}).Where("id = ? AND status = ?", inv.UserID, constants.UserStatusInvited).Updates(map[string]any{
+			"username": username,
+			"password": passwordHash,
+			"status":   constants.UserStatusActive,
+		})
+		if isUniqueConstraintError(result.Error) {
+			return domain.ErrUsernameExists
 		}
-		return nil
+		return affected(result, domain.ErrInvalidInvitation)
 	})
 }
-
-var _ domain.UserInvitationRepository = (*entUserInvitationRepository)(nil)

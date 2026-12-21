@@ -61,9 +61,11 @@ Inspect startup and any automatic migration errors with `docker compose logs --t
 
 ## Database migrations
 
-Ent applies additive schema changes at startup by default in every mode, including `prod`. Set `DB_AUTO_MIGRATE=false` to manage migrations explicitly.
+Back up the database and verify upgrades on a copy first. GORM preserves existing table names, string IDs and the three authorization junction tables. Startup migration only adds missing tables, columns and model indexes. Changes to column types or existing constraints require a reviewed migration.
 
-`-migrate` applies additive Ent schema changes and exits without starting the server. Run it with the same configuration and database as the serving process:
+GORM applies additive schema changes at startup by default in every mode, including `prod`. Set `DB_AUTO_MIGRATE=false` to manage migrations explicitly.
+
+`-migrate` applies additive GORM schema changes and exits without starting the server. Run it with the same configuration and database as the serving process:
 
 ```bash
 # Docker Compose
@@ -152,7 +154,7 @@ This endpoint reports that the HTTP service is responding; it does not test data
 
 ## Native binary
 
-Build the frontend and generate Ent as described in the [README](../../README.md#-get-running), then build from the repository root:
+Build the frontend as described in the [README](../../README.md#-get-running), then build from the repository root:
 
 ```bash
 go build -o shadmin .

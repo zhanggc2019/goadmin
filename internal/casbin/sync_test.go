@@ -7,28 +7,28 @@ import (
 	"strings"
 	"testing"
 
-	"shadmin/ent"
-	"shadmin/ent/role"
-	"shadmin/ent/user"
-	"shadmin/internal/entdb"
+	"gorm.io/gorm"
+
+	"shadmin/internal/database"
+	"shadmin/internal/model"
 	"shadmin/repository"
 )
 
-func newSnapshotTestService(t *testing.T) (*ent.Client, *CasManager, *SyncService) {
+func newSnapshotTestService(t *testing.T) (*gorm.DB, *CasManager, *SyncService) {
 	t.Helper()
 
 	name := strings.NewReplacer("/", "_", " ", "_").Replace(t.Name())
-	client, err := entdb.OpenSQLiteClient(fmt.Sprintf("file:%s?mode=memory&cache=shared&_fk=1", name))
+	client, err := database.OpenSQLite(fmt.Sprintf("file:%s?mode=memory&cache=shared", name))
 	if err != nil {
 		t.Fatalf("open test database: %v", err)
 	}
-	t.Cleanup(func() { _ = client.Close() })
+	t.Cleanup(func() { _ = database.Close(client) })
 
 	ctx := context.Background()
-	if err := client.Schema.Create(ctx); err != nil {
+	if err := database.Migrate(client.WithContext(ctx)); err != nil {
 		t.Fatalf("create test schema: %v", err)
 	}
-	if err := client.AuthzState.Create().SetID("global").Exec(ctx); err != nil {
+	if err := client.WithContext(ctx).Create(&model.AuthzState{ID: "global"}).Error; err != nil {
 		t.Fatalf("create authz state: %v", err)
 	}
 
@@ -36,58 +36,40 @@ func newSnapshotTestService(t *testing.T) (*ent.Client, *CasManager, *SyncServic
 	return client, manager, NewSyncService(repository.NewAuthorizationRepository(client), manager)
 }
 
-func addSnapshotTestData(t *testing.T, client *ent.Client) string {
+func addSnapshotTestData(t *testing.T, client *gorm.DB) string {
 	t.Helper()
 	ctx := context.Background()
 
-	protected, err := client.ApiResource.Create().
-		SetID("GET:/api/v1/report").
-		SetMethod("GET").
-		SetPath("/api/v1/report").
-		SetHandler("reportHandler").
-		Save(ctx)
+	protected := &model.APIResource{ID: "GET:/api/v1/report", Method: "GET", Path: "/api/v1/report", Handler: "reportHandler"}
+	err := client.WithContext(ctx).Create(protected).Error
 	if err != nil {
 		t.Fatalf("create protected API resource: %v", err)
 	}
-	public, err := client.ApiResource.Create().
-		SetID("GET:/api/v1/health").
-		SetMethod("GET").
-		SetPath("/api/v1/health").
-		SetHandler("healthHandler").
-		SetIsPublic(true).
-		Save(ctx)
+	public := &model.APIResource{ID: "GET:/api/v1/health", Method: "GET", Path: "/api/v1/health", Handler: "healthHandler", IsPublic: true}
+	err = client.WithContext(ctx).Create(public).Error
 	if err != nil {
 		t.Fatalf("create public API resource: %v", err)
 	}
 
-	menu, err := client.Menu.Create().
-		SetName("Reports").
-		SetStatus("active").
-		AddAPIResources(protected, public).
-		Save(ctx)
+	menu := &model.Menu{Name: "Reports", Status: "active", APIResources: []*model.APIResource{protected, public}}
+	err = client.WithContext(ctx).Omit("APIResources.*").Create(menu).Error
 	if err != nil {
 		t.Fatalf("create menu: %v", err)
 	}
-	role, err := client.Role.Create().
-		SetName("operator").
-		SetStatus("active").
-		AddMenus(menu).
-		Save(ctx)
+	role := &model.Role{Name: "operator", Status: "active", Menus: []*model.Menu{menu}}
+	err = client.WithContext(ctx).Omit("Menus.*").Create(role).Error
 	if err != nil {
 		t.Fatalf("create role: %v", err)
 	}
-	userEntity, err := client.User.Create().
-		SetUsername("alice").
-		SetStatus(user.StatusActive).
-		AddRoles(role).
-		Save(ctx)
+	userEntity := &model.User{Username: "alice", Status: "active", Roles: []*model.Role{role}}
+	err = client.WithContext(ctx).Omit("Roles.*").Create(userEntity).Error
 	if err != nil {
 		t.Fatalf("create user: %v", err)
 	}
 	return userEntity.ID
 }
 
-func TestSyncFromDatabaseBuildsSnapshotFromEntRelations(t *testing.T) {
+func TestSyncFromDatabaseBuildsSnapshotFromStoredRelations(t *testing.T) {
 	client, manager, service := newSnapshotTestService(t)
 	userID := addSnapshotTestData(t, client)
 
@@ -122,23 +104,24 @@ func TestSyncIfChangedPublishesEmptySnapshotAfterUserDeactivation(t *testing.T) 
 		t.Fatalf("initial permission = %v, err = %v; want allow", allowed, err)
 	}
 
-	tx, err := client.Tx(ctx)
+	tx := client.WithContext(ctx).Begin()
+	err := tx.Error
 	if err != nil {
 		t.Fatalf("begin transaction: %v", err)
 	}
-	if err := tx.User.UpdateOneID(userID).SetStatus(user.StatusInactive).Exec(ctx); err != nil {
+	if err := tx.Model(&model.User{ID: userID}).Update("status", "inactive").Error; err != nil {
 		_ = tx.Rollback()
 		t.Fatalf("deactivate user: %v", err)
 	}
-	if err := tx.Role.Update().SetStatus("inactive").Exec(ctx); err != nil {
+	if err := tx.Model(&model.Role{}).Where("1 = 1").Update("status", "inactive").Error; err != nil {
 		_ = tx.Rollback()
 		t.Fatalf("deactivate role: %v", err)
 	}
-	if err := tx.AuthzState.UpdateOneID("global").AddGeneration(1).Exec(ctx); err != nil {
+	if err := repository.BumpAuthorizationGeneration(ctx, tx); err != nil {
 		_ = tx.Rollback()
 		t.Fatalf("bump generation: %v", err)
 	}
-	if err := tx.Commit(); err != nil {
+	if err := tx.Commit().Error; err != nil {
 		t.Fatalf("commit transaction: %v", err)
 	}
 
@@ -165,23 +148,24 @@ func TestSyncFromDatabasePublishesEmptySnapshot(t *testing.T) {
 		t.Fatalf("initial permission = %v, err = %v; want allow", allowed, err)
 	}
 
-	tx, err := client.Tx(ctx)
+	tx := client.WithContext(ctx).Begin()
+	err := tx.Error
 	if err != nil {
 		t.Fatalf("begin delete transaction: %v", err)
 	}
-	if err := tx.User.DeleteOneID(userID).Exec(ctx); err != nil {
+	if err := tx.Delete(&model.User{}, "id = ?", userID).Error; err != nil {
 		_ = tx.Rollback()
 		t.Fatalf("delete user: %v", err)
 	}
-	if err := tx.Role.Update().SetStatus("inactive").Exec(ctx); err != nil {
+	if err := tx.Model(&model.Role{}).Where("1 = 1").Update("status", "inactive").Error; err != nil {
 		_ = tx.Rollback()
 		t.Fatalf("deactivate role: %v", err)
 	}
-	if err := tx.AuthzState.UpdateOneID("global").AddGeneration(1).Exec(ctx); err != nil {
+	if err := repository.BumpAuthorizationGeneration(ctx, tx); err != nil {
 		_ = tx.Rollback()
 		t.Fatalf("bump generation: %v", err)
 	}
-	if err := tx.Commit(); err != nil {
+	if err := tx.Commit().Error; err != nil {
 		t.Fatalf("commit generation: %v", err)
 	}
 
@@ -210,25 +194,28 @@ func TestInstancesIndependentlyApplySharedGeneration(t *testing.T) {
 		t.Fatalf("initial second sync: %v", err)
 	}
 
-	tx, err := client.Tx(ctx)
+	tx := client.WithContext(ctx).Begin()
+	err := tx.Error
 	if err != nil {
 		t.Fatalf("begin transaction: %v", err)
 	}
-	role, err := tx.Role.Query().Where(role.NameEQ("operator")).Only(ctx)
+	var role model.Role
+	err = tx.WithContext(ctx).Take(&role, "name = ?", "operator").Error
 	if err != nil {
 		_ = tx.Rollback()
 		t.Fatalf("load role: %v", err)
 	}
-	bob, err := tx.User.Create().SetUsername("bob").SetStatus(user.StatusActive).AddRoles(role).Save(ctx)
+	bob := &model.User{Username: "bob", Status: "active", Roles: []*model.Role{&role}}
+	err = tx.WithContext(ctx).Omit("Roles.*").Create(bob).Error
 	if err != nil {
 		_ = tx.Rollback()
 		t.Fatalf("create second user: %v", err)
 	}
-	if err := tx.AuthzState.UpdateOneID("global").AddGeneration(1).Exec(ctx); err != nil {
+	if err := repository.BumpAuthorizationGeneration(ctx, tx); err != nil {
 		_ = tx.Rollback()
 		t.Fatalf("bump generation: %v", err)
 	}
-	if err := tx.Commit(); err != nil {
+	if err := tx.Commit().Error; err != nil {
 		t.Fatalf("commit transaction: %v", err)
 	}
 
@@ -276,7 +263,7 @@ func TestSyncIfChangedFailsClosedWhenGenerationCannotBeRead(t *testing.T) {
 	if err := service.SyncFromDatabase(ctx); err != nil {
 		t.Fatalf("initial SyncFromDatabase: %v", err)
 	}
-	if err := client.Close(); err != nil {
+	if err := database.Close(client); err != nil {
 		t.Fatalf("close database client: %v", err)
 	}
 
@@ -299,8 +286,8 @@ func TestPermissionCheckObservesRemoteRevocation(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if err := repository.WithAuthorizationTx(ctx, client, func(txCtx context.Context, tx *ent.Tx) error {
-		return tx.Role.Update().SetStatus("inactive").Exec(txCtx)
+	if err := repository.WithAuthorizationTx(ctx, client, func(txCtx context.Context, tx *gorm.DB) error {
+		return tx.Model(&model.Role{}).Where("1 = 1").Update("status", "inactive").Error
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -324,7 +311,7 @@ func TestPermissionCheckFailsClosedOnDatabaseFailure(t *testing.T) {
 	if err := service.SyncFromDatabase(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	if err := client.Close(); err != nil {
+	if err := database.Close(client); err != nil {
 		t.Fatal(err)
 	}
 	allowed, err := service.CheckPermission(context.Background(), userID, "/api/v1/report", "GET")

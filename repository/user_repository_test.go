@@ -5,18 +5,15 @@ import (
 	"testing"
 
 	"shadmin/domain"
-	entuser "shadmin/ent/user"
+	"shadmin/internal/model"
 )
 
 func TestCreateWithRolesReturnsAndPersistsRoleIDs(t *testing.T) {
 	client := newAuthorizationStateTestClient(t)
 	ctx := context.Background()
 
-	createdRole, err := client.Role.Create().
-		SetName(domain.RoleNameViewer).
-		SetIsSystem(true).
-		SetStatus(domain.RoleStatusActive).
-		Save(ctx)
+	createdRole := &model.Role{Name: domain.RoleNameViewer, IsSystem: true, Status: domain.RoleStatusActive}
+	err := client.WithContext(ctx).Create(createdRole).Error
 	if err != nil {
 		t.Fatalf("create viewer role: %v", err)
 	}
@@ -35,11 +32,13 @@ func TestCreateWithRolesReturnsAndPersistsRoleIDs(t *testing.T) {
 		t.Fatal("user with a role should be marked active")
 	}
 
-	persisted, err := client.User.Query().Where(entuser.ID(user.ID)).First(ctx)
+	var persisted model.User
+	err = client.Take(&persisted, "id = ?", user.ID).Error
 	if err != nil {
 		t.Fatalf("query created user: %v", err)
 	}
-	roleIDs, err := persisted.QueryRoles().IDs(ctx)
+	var roleIDs []string
+	err = client.Model(&model.UserRole{}).Where("user_id = ?", persisted.ID).Pluck("role_id", &roleIDs).Error
 	if err != nil {
 		t.Fatalf("query persisted user roles: %v", err)
 	}

@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"shadmin/domain"
+	"shadmin/internal/model"
 )
 
 func newMenuRequest(name string) *domain.CreateMenuRequest {
@@ -18,7 +19,7 @@ func newMenuRequest(name string) *domain.CreateMenuRequest {
 	}
 }
 
-func generation(t *testing.T, repo *entMenuRepository) int64 {
+func generation(t *testing.T, repo *menuRepository) int64 {
 	t.Helper()
 	g, err := CurrentAuthorizationGeneration(context.Background(), repo.client)
 	if err != nil {
@@ -30,7 +31,7 @@ func generation(t *testing.T, repo *entMenuRepository) int64 {
 func TestMenuWritesBumpAuthorizationGenerationOnce(t *testing.T) {
 	client := newAuthorizationStateTestClient(t)
 	ctx := context.Background()
-	repo := NewMenuRepository(client).(*entMenuRepository)
+	repo := NewMenuRepository(client).(*menuRepository)
 
 	created, err := repo.CreateMenu(ctx, newMenuRequest("系统"))
 	if err != nil {
@@ -67,7 +68,7 @@ func TestMenuWritesBumpAuthorizationGenerationOnce(t *testing.T) {
 
 func TestUpdateMissingMenuRollsBackGeneration(t *testing.T) {
 	client := newAuthorizationStateTestClient(t)
-	repo := NewMenuRepository(client).(*entMenuRepository)
+	repo := NewMenuRepository(client).(*menuRepository)
 
 	_, err := repo.UpdateMenu(context.Background(), "missing", &domain.UpdateMenuRequest{
 		Name: "x", Type: domain.MenuTypeMenu, Status: domain.MenuStatusActive, Visible: "show",
@@ -92,8 +93,11 @@ func TestDeleteRoleIfUnusedBumpsGenerationOnlyOnSuccess(t *testing.T) {
 	}
 	before, _ := CurrentAuthorizationGeneration(ctx, client)
 
-	user := client.User.Create().SetUsername("u1").AddRoleIDs(role.ID).SaveX(ctx)
-	_ = user
+	user := model.User{Username: "u1", Roles: []*model.Role{{ID: role.ID}}}
+	if err := client.Omit("Roles.*").Create(&user).Error; err != nil {
+		t.Fatal(err)
+	}
+
 	err := roles.DeleteIfUnused(ctx, role.ID, role.Name)
 	if !errors.Is(err, domain.ErrRoleInUse) {
 		t.Fatalf("err = %v, want ErrRoleInUse", err)
@@ -102,7 +106,9 @@ func TestDeleteRoleIfUnusedBumpsGenerationOnlyOnSuccess(t *testing.T) {
 		t.Fatalf("generation = %d, want unchanged %d after rolled-back delete", got, before)
 	}
 
-	client.User.DeleteOneID(user.ID).ExecX(ctx)
+	if err := client.Delete(&user).Error; err != nil {
+		t.Fatal(err)
+	}
 	if err := roles.DeleteIfUnused(ctx, role.ID, role.Name); err != nil {
 		t.Fatalf("DeleteIfUnused: %v", err)
 	}

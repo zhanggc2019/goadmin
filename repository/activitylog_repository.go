@@ -4,71 +4,82 @@ import (
 	"context"
 	"time"
 
+	"gorm.io/gorm"
+
 	"shadmin/domain"
-	"shadmin/ent"
-	"shadmin/ent/activitylog"
+	"shadmin/internal/model"
 )
 
-type activityLogRepository struct{ client *ent.Client }
+type activityLogRepository struct{ client *gorm.DB }
 
-func NewActivityLogRepository(client *ent.Client) domain.ActivityLogRepository {
+func NewActivityLogRepository(client *gorm.DB) domain.ActivityLogRepository {
 	return &activityLogRepository{client: client}
 }
 
 func (r *activityLogRepository) Append(ctx context.Context, event domain.ActivityLog) error {
 	at := event.OccurredAt.UTC()
-	return clientFromContext(ctx, r.client).ActivityLog.Create().
-		SetOccurredAt(at).SetDay(at.Format(time.DateOnly)).
-		SetActorID(event.ActorID).SetActorName(event.ActorName).
-		SetMethod(event.Method).SetRoute(event.Route).SetTargetID(event.TargetID).
-		SetSource(event.Source).SetIP(event.IP).SetStatus(event.Status).SetDurationMs(event.DurationMS).
-		SetAudit(event.Audit).Exec(ctx)
+	row := model.ActivityLog{
+		OccurredAt: at,
+		Day:        at.Format(time.DateOnly),
+		ActorID:    event.ActorID,
+		ActorName:  event.ActorName,
+		Method:     event.Method,
+		Route:      event.Route,
+		TargetID:   event.TargetID,
+		Source:     event.Source,
+		IP:         event.IP,
+		Status:     event.Status,
+		DurationMS: event.DurationMS,
+		Audit:      event.Audit,
+	}
+	return clientFromContext(ctx, r.client).Create(&row).Error
 }
 
 func (r *activityLogRepository) Query(ctx context.Context, f domain.ActivityLogFilter) (*domain.ActivityLogPagedResult, error) {
-	q := clientFromContext(ctx, r.client).ActivityLog.Query()
+	q := clientFromContext(ctx, r.client).Model(&model.ActivityLog{})
 	if k := f.Keyword; k != "" {
-		q.Where(activitylog.Or(activitylog.ActorNameContainsFold(k), activitylog.ActorIDEQ(k),
-			activitylog.TargetIDEQ(k), activitylog.IDEQ(k), activitylog.IPContains(k), activitylog.RouteContainsFold(k)))
+		like := contains(k)
+		q = q.Where("(LOWER(actor_name) LIKE LOWER(?) ESCAPE '!' OR actor_id = ? OR target_id = ? OR id = ? OR ip LIKE ? ESCAPE '!' OR LOWER(route) LIKE LOWER(?) ESCAPE '!')", like, k, k, k, like, like)
 	}
 	if f.Method != "" {
-		q.Where(activitylog.MethodEQ(f.Method))
+		q = q.Where("method = ?", f.Method)
 	}
 	if f.Audit != nil {
-		q.Where(activitylog.AuditEQ(*f.Audit))
+		q = q.Where("audit = ?", *f.Audit)
 	}
 	switch f.Result {
 	case "success":
-		q.Where(activitylog.StatusLT(400))
+		q = q.Where("status < ?", 400)
 	case "failed":
-		q.Where(activitylog.StatusGTE(400))
+		q = q.Where("status >= ?", 400)
 	case "denied":
-		q.Where(activitylog.StatusIn(401, 403))
+		q = q.Where("status IN ?", []int{401, 403})
 	}
 	if f.Start != nil {
-		q.Where(activitylog.OccurredAtGTE(f.Start.UTC()))
+		q = q.Where("occurred_at >= ?", f.Start.UTC())
 	}
 	if f.End != nil {
-		q.Where(activitylog.OccurredAtLT(f.End.UTC()))
+		q = q.Where("occurred_at < ?", f.End.UTC())
 	}
-	total, err := q.Clone().Count(ctx)
-	if err != nil {
+	var total int64
+	if err := q.Count(&total).Error; err != nil {
 		return nil, err
 	}
 	offset, limit := f.Paginate()
-	rows, err := q.Order(ent.Desc(activitylog.FieldOccurredAt, activitylog.FieldID)).Offset(offset).Limit(limit).All(ctx)
-	if err != nil {
+	var rows []model.ActivityLog
+	if err := q.Order("occurred_at DESC, id DESC").Offset(offset).Limit(limit).Find(&rows).Error; err != nil {
 		return nil, err
 	}
+
 	list := make([]*domain.ActivityLog, 0, len(rows))
 	for _, row := range rows {
 		list = append(list, &domain.ActivityLog{
 			ID: row.ID, OccurredAt: row.OccurredAt, ActorID: row.ActorID, ActorName: row.ActorName,
 			Method: row.Method, Source: row.Source, Route: row.Route, TargetID: row.TargetID, IP: row.IP,
-			Status: row.Status, DurationMS: row.DurationMs, Audit: row.Audit,
+			Status: row.Status, DurationMS: row.DurationMS, Audit: row.Audit,
 		})
 	}
-	return domain.NewPagedResult(list, total, f.Page, f.PageSize), nil
+	return domain.NewPagedResult(list, int(total), f.Page, f.PageSize), nil
 }
 
 func (r *activityLogRepository) Summary(ctx context.Context, firstDay, lastDay string) ([]domain.ActivityDay, error) {
@@ -78,11 +89,7 @@ func (r *activityLogRepository) Summary(ctx context.Context, firstDay, lastDay s
 		Status int
 		Count  int
 	}
-	err := clientFromContext(ctx, r.client).ActivityLog.Query().
-		Where(activitylog.DayGTE(firstDay), activitylog.DayLTE(lastDay)).
-		Order(ent.Asc(activitylog.FieldDay)).
-		GroupBy(activitylog.FieldDay, activitylog.FieldAudit, activitylog.FieldStatus).
-		Aggregate(ent.Count()).Scan(ctx, &groups)
+	err := clientFromContext(ctx, r.client).Model(&model.ActivityLog{}).Select("day, audit, status, count(*) AS count").Where("day BETWEEN ? AND ?", firstDay, lastDay).Group("day, audit, status").Order("day").Scan(&groups).Error
 	if err != nil {
 		return nil, err
 	}

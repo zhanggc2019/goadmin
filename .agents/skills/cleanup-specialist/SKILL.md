@@ -5,7 +5,7 @@ description: Safe cleanup of Shadmin's Go backend, React frontend, Go CLI, and d
 
 # Shadmin Cleanup Specialist
 
-Safe cleanup of Shadmin (Go/Gin/Ent backend, React 19 + TypeScript frontend, thin Go CLI). Simplify safely: remove dead code, consolidate duplication, and improve maintainability without changing behavior. Do not add features.
+Safe cleanup of Shadmin (Go/Gin/GORM backend, React 19 + TypeScript frontend, thin Go CLI). Simplify safely: remove dead code, consolidate duplication, and improve maintainability without changing behavior. Do not add features.
 
 ## Scope
 
@@ -24,14 +24,14 @@ Safe cleanup of Shadmin (Go/Gin/Ent backend, React 19 + TypeScript frontend, thi
 
 | Surface                  | Paths                                                                                                      |
 | ------------------------ | ---------------------------------------------------------------------------------------------------------- |
-| Backend (Go)             | `main.go`, `cmd/`, `bootstrap/`, `api/`, `domain/`, `repository/`, `usecase/`, `ent/`, `internal/`, `pkg/` |
+| Backend (Go)             | `main.go`, `cmd/`, `bootstrap/`, `api/`, `domain/`, `repository/`, `usecase/`, `internal/`, `pkg/` |
 | Frontend (React 19 + TS) | `frontend/src/`                                                                                            |
 | CLI (Go)                 | `cli/`                                                                                                     |
 | Docs                     | `docs/`, `README.md`, `README.zh.md`, `CONTRIBUTING.md`, `AGENTS.md`, `.agents/`                           |
 
 **Generated and shared UI files:**
 
-- Never hand-edit generated output or treat it as dead source. Regenerate from source and follow the [generated-file policy](../../CONTRIBUTING.md#generated-files). `ent/schema/` and `ent/generate.go` are maintained source.
+- Never hand-edit generated output or treat it as dead source. Regenerate from source and follow the [generated-file policy](../../CONTRIBUTING.md#generated-files). `internal/model/` and `internal/database/migrate.go` are maintained source.
 - Do not change shadcn primitives in `frontend/src/components/ui/` as part of cleanup.
 
 **Frozen contracts — cleanup must not change:**
@@ -47,7 +47,7 @@ Safe cleanup of Shadmin (Go/Gin/Ent backend, React 19 + TypeScript frontend, thi
 **Go backend:**
 
 - Remove unused functions, variables, imports, unreachable branches, commented-out code, and leftover debug prints
-- Consolidate duplicated domain↔ent converters, pagination (`domain.QueryParams.Paginate()`), filter parsing, and HTTP status/error mapping
+- Consolidate duplicated domain↔model converters, pagination (`domain.QueryParams.Paginate()`), filter parsing, and HTTP status/error mapping
 - Simplify over-nested logic; keep `context.WithTimeout` + `defer cancel()` and `fmt.Errorf("...: %w", err)` wrapping intact
 - Align naming with conventions: `lower_snake` files, PascalCase exports, short receivers
 
@@ -94,8 +94,6 @@ cd frontend && pnpm lint && pnpm format:check
 # CLI (if cli/ changed)
 cd cli && make test
 
-# Only if you edited ent/schema/
-go generate ./ent
 ```
 
 If a gate can't run (e.g., `node_modules` missing or `pnpm` unavailable), say so explicitly — never claim a check passed when it was skipped.

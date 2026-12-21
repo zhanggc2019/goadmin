@@ -4,7 +4,7 @@ This overview explains where code lives and how requests, sessions and authoriza
 
 ## Boundaries and wiring
 
-The backend uses Gin for HTTP, Ent for persistence and Casbin for authorization. Domain contracts keep frameworks and infrastructure outside business logic.
+The backend uses Gin for HTTP, GORM for persistence and Casbin for authorization. Domain contracts keep frameworks and infrastructure outside business logic.
 
 ```mermaid
 flowchart LR
@@ -12,7 +12,7 @@ flowchart LR
     Controller --> Contracts
     Usecase --> Contracts[Domain interfaces]
     Repository -. implements .-> Contracts
-    Repository --> Ent --> DB[(Database)]
+    Repository --> GORM --> DB[(Database)]
     Infrastructure -. implements .-> Contracts
 ```
 
@@ -22,8 +22,8 @@ Arrows show the main code dependencies. Controllers invoke usecases through doma
 | ----------------------------------------------------------------------- | -------------------------------------------------------------------- |
 | [domain/](../../domain/)                                                | Entities, DTOs, interfaces, errors, request and response contracts   |
 | [usecase/](../../usecase/)                                              | Business rules, validation and timeouts                              |
-| [repository/](../../repository/)                                        | Data access and domain/Ent conversion                                |
-| [ent/schema/](../../ent/schema/)                                        | Database models; the rest of Ent is generated                        |
+| [repository/](../../repository/)                                        | Data access and domain/GORM conversion                                |
+| [internal/model/](../../internal/model/)                                        | Persistence models and association tables                        |
 | [api/controller/](../../api/controller/)                                | HTTP parsing, usecase calls and error/status mapping                 |
 | [api/route/](../../api/route/) and [middleware/](../../api/middleware/) | Route registration and independent access gates                      |
 | [bootstrap/usecases.go](../../bootstrap/usecases.go)                    | Repository → usecase wiring                                          |
@@ -51,7 +51,7 @@ Controllers return the shared [response and pagination types](../../domain/respo
 
 ## Authorization and menus
 
-Ent user/role/menu/API resource relationships are authoritative. Each process builds a local Casbin snapshot from them:
+GORM user/role/menu/API resource relationships are authoritative. Each process builds a local Casbin snapshot from them:
 
 1. Startup scans Gin routes into API resources with stable `METHOD:/path` IDs.
 2. Menus and buttons bind those resources; roles receive menus and users receive roles.
@@ -82,7 +82,7 @@ Password login returns an access/refresh token pair. `auth.startSession()` start
 
 Database, storage and cache choices are configured in [.env.example](../../.env.example):
 
-- Ent supports SQLite, PostgreSQL and MySQL.
+- GORM supports SQLite, PostgreSQL and MySQL.
 - File storage uses `domain.FileRepository` for local disk and an AWS SDK for Go v2 adapter shared by AWS S3 and MinIO.
 - Cache implementations use memory or Redis behind the cache contract.
 

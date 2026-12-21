@@ -6,17 +6,16 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
-	"shadmin/ent"
-	"shadmin/internal/conf"
-	"shadmin/internal/entdb"
-	"shadmin/repository"
 	"strings"
 
-	_ "github.com/go-sql-driver/mysql"
-	_ "github.com/lib/pq"
+	"gorm.io/gorm"
+
+	"shadmin/internal/conf"
+	"shadmin/internal/database"
+	"shadmin/repository"
 )
 
-func NewEntDatabase(env *conf.Env) (*ent.Client, error) {
+func NewDatabase(env *conf.Env) (*gorm.DB, error) {
 	return openDatabase(env, env.DBAutoMigrate)
 }
 
@@ -26,11 +25,11 @@ func MigrateDatabase(env *conf.Env) error {
 	if err != nil {
 		return err
 	}
-	return client.Close()
+	return database.Close(client)
 }
 
-func openDatabase(env *conf.Env, migrate bool) (*ent.Client, error) {
-	var client *ent.Client
+func openDatabase(env *conf.Env, migrate bool) (*gorm.DB, error) {
+	var client *gorm.DB
 	var err error
 
 	dbType := strings.ToLower(env.DBType)
@@ -56,13 +55,13 @@ func openDatabase(env *conf.Env, migrate bool) (*ent.Client, error) {
 
 	ctx := context.Background()
 	if migrate {
-		if err := client.Schema.Create(ctx); err != nil {
-			_ = client.Close()
+		if err := database.Migrate(client.WithContext(ctx)); err != nil {
+			_ = database.Close(client)
 			return nil, fmt.Errorf("create schema resources: %w", err)
 		}
 	}
 	if err := repository.EnsureAuthorizationState(ctx, client); err != nil {
-		_ = client.Close()
+		_ = database.Close(client)
 		return nil, fmt.Errorf("initialize authorization state: %w", err)
 	}
 
@@ -70,7 +69,7 @@ func openDatabase(env *conf.Env, migrate bool) (*ent.Client, error) {
 	return client, nil
 }
 
-func connectSQLite() (*ent.Client, error) {
+func connectSQLite() (*gorm.DB, error) {
 	dbPath := "./.database/data.db"
 
 	slog.Info("sqlite config", "path", dbPath)
@@ -86,12 +85,12 @@ func connectSQLite() (*ent.Client, error) {
 	// WAL 减少读写互阻；IMMEDIATE 串行化写事务，避免并发升级写锁失败。
 	// NORMAL 与旧驱动一致（mattn 默认 synchronous=NORMAL），避免每次提交都 fsync WAL。
 	// _time_format=sqlite 沿用既有数据文件的时间写法，保证升级后时间列的排序与比较一致。
-	dsn := fmt.Sprintf("file:%s?_fk=1&_journal_mode=WAL&_busy_timeout=5000&_txlock=immediate&_synchronous=NORMAL&_time_format=sqlite", dbPath)
+	dsn := fmt.Sprintf("file:%s?_pragma=busy_timeout(5000)&_pragma=journal_mode(WAL)&_txlock=immediate&_pragma=synchronous(NORMAL)&_time_format=sqlite", dbPath)
 	slog.Info("connecting to sqlite database")
-	return entdb.OpenSQLiteClient(dsn)
+	return database.OpenSQLite(dsn)
 }
 
-func connectPostgreSQL(env *conf.Env) (*ent.Client, error) {
+func connectPostgreSQL(env *conf.Env) (*gorm.DB, error) {
 	dsn := env.DBDSN
 	if dsn == "" {
 		return nil, fmt.Errorf("PostgreSQL DSN is required but not provided")
@@ -99,7 +98,7 @@ func connectPostgreSQL(env *conf.Env) (*ent.Client, error) {
 
 	slog.Info("connecting to postgresql database")
 
-	client, err := ent.Open("postgres", dsn)
+	client, err := database.Open("postgres", dsn)
 	if err != nil {
 		return nil, fmt.Errorf("open PostgreSQL connection: invalid database configuration")
 	}
@@ -108,7 +107,7 @@ func connectPostgreSQL(env *conf.Env) (*ent.Client, error) {
 	return client, nil
 }
 
-func connectMySQL(env *conf.Env) (*ent.Client, error) {
+func connectMySQL(env *conf.Env) (*gorm.DB, error) {
 	dsn := env.DBDSN
 	if dsn == "" {
 		return nil, fmt.Errorf("MySQL DSN is required but not provided")
@@ -116,7 +115,7 @@ func connectMySQL(env *conf.Env) (*ent.Client, error) {
 
 	slog.Info("connecting to mysql database")
 
-	client, err := ent.Open("mysql", dsn)
+	client, err := database.Open("mysql", dsn)
 	if err != nil {
 		return nil, fmt.Errorf("open MySQL connection: invalid database configuration")
 	}
@@ -125,12 +124,12 @@ func connectMySQL(env *conf.Env) (*ent.Client, error) {
 	return client, nil
 }
 
-func CloseEntConnection(client *ent.Client) {
+func CloseDatabase(client *gorm.DB) {
 	if client == nil {
 		return
 	}
 
-	if err := client.Close(); err != nil {
+	if err := database.Close(client); err != nil {
 		slog.Error("failed to close database connection", "error", err)
 		return
 	}

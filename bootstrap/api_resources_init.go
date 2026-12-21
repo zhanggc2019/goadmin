@@ -2,88 +2,84 @@ package bootstrap
 
 import (
 	"context"
-	"fmt"
-	"log/slog"
-	"shadmin/domain"
-	"shadmin/ent"
-	"shadmin/ent/apiresource"
-	"shadmin/ent/menu"
-	"shadmin/internal/constants"
-	"shadmin/repository"
-	"slices"
+	"errors"
 	"strings"
-	"time"
 
 	"github.com/gin-gonic/gin"
+	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
+
+	"shadmin/domain"
+	"shadmin/internal/constants"
+	"shadmin/internal/model"
+	"shadmin/repository"
 )
 
-// InitApiResources 同事务重建路由资源并恢复菜单关联。
+// InitApiResources preserves bindings on retained routes. A no-op scan rolls
+// back the generation advance as well as any queued cache notifications.
 func InitApiResources(app *Application) error {
-	ctx := context.Background()
-	discoveredResources := scanGinRoutes(app.ApiEngine)
-
-	tx, err := app.DB.Tx(ctx)
-	if err != nil {
-		return fmt.Errorf("begin API resource rebuild: %w", err)
-	}
-	defer tx.Rollback()
-
-	// 锁定代数行，串行化多实例启动时的路由重建。
-	if err := repository.BumpAuthorizationGeneration(ctx, tx); err != nil {
-		return err
-	}
-
-	existingResources, err := tx.ApiResource.Query().All(ctx)
-	if err != nil {
-		return fmt.Errorf("read existing API resources: %w", err)
-	}
-	if apiResourceInventoryMatches(existingResources, discoveredResources) {
-		if err := tx.Rollback(); err != nil {
-			return fmt.Errorf("rollback unchanged API resource inventory: %w", err)
+	discovered := scanGinRoutes(app.ApiEngine)
+	unchanged := errors.New("unchanged inventory")
+	err := repository.WithAuthorizationTx(context.Background(), app.DB, func(ctx context.Context, tx *gorm.DB) error {
+		var existing []*model.APIResource
+		if err := tx.Find(&existing).Error; err != nil {
+			return err
+		}
+		if apiResourceInventoryMatches(existing, discovered) {
+			return unchanged
+		}
+		keep := make(map[string]bool, len(discovered))
+		rows := make([]model.APIResource, 0, len(discovered))
+		for _, r := range discovered {
+			id := domain.GenerateApiResourceID(r.Method, r.Path)
+			keep[id] = true
+			rows = append(rows, model.APIResource{
+				ID:       id,
+				Method:   r.Method,
+				Path:     r.Path,
+				Handler:  r.Handler,
+				Module:   r.Module,
+				IsPublic: r.IsPublic,
+			})
+		}
+		var removed []string
+		hasActivity := false
+		for _, r := range existing {
+			if !keep[r.ID] {
+				removed = append(removed, r.ID)
+			}
+			if r.ID == activityMenu.resources[0] {
+				hasActivity = true
+			}
+		}
+		if len(removed) > 0 {
+			if err := tx.Delete(&model.APIResource{}, "id IN ?", removed).Error; err != nil {
+				return err
+			}
+		}
+		if len(rows) > 0 {
+			upsert := clause.OnConflict{Columns: []clause.Column{{Name: "id"}}, DoUpdates: clause.AssignmentColumns([]string{"method", "path", "handler", "module", "is_public", "updated_at"})}
+			if err := tx.Clauses(upsert).CreateInBatches(&rows, 100).Error; err != nil {
+				return err
+			}
+		}
+		if !hasActivity && keep[activityMenu.resources[0]] {
+			return addActivityMenu(ctx, tx)
 		}
 		return nil
+	})
+	if errors.Is(err, unchanged) {
+		return nil
 	}
-
-	associations, err := getMenuApiResourceAssociations(ctx, tx.Client())
-	if err != nil {
-		return fmt.Errorf("read menu/API resource associations: %w", err)
-	}
-	deleted, err := tx.ApiResource.Delete().Exec(ctx)
-	if err != nil {
-		return fmt.Errorf("clear API resources: %w", err)
-	}
-	created, err := bulkCreateApiResources(ctx, tx, discoveredResources)
-	if err != nil {
-		return err
-	}
-	restored, err := restoreMenuApiResourceAssociations(ctx, tx, associations)
-	if err != nil {
-		return err
-	}
-	// Install once when the new endpoints first enter the API inventory.
-	hasLogAPI := func(r *ent.ApiResource) bool { return r.ID == activityMenu.resources[0] }
-	if !slices.ContainsFunc(existingResources, hasLogAPI) && slices.ContainsFunc(discoveredResources, func(r *domain.ApiResource) bool {
-		return domain.GenerateApiResourceID(r.Method, r.Path) == activityMenu.resources[0]
-	}) {
-		if err := addActivityMenu(ctx, tx.Client()); err != nil {
-			return fmt.Errorf("install activity menu: %w", err)
-		}
-	}
-	if err := tx.Commit(); err != nil {
-		return fmt.Errorf("commit API resource rebuild: %w", err)
-	}
-
-	slog.Info("API resources rebuilt", "scanned", len(discoveredResources), "created", created,
-		"deleted", deleted, "restored_associations", restored)
-	return nil
+	return err
 }
 
-func apiResourceInventoryMatches(existing []*ent.ApiResource, discovered []*domain.ApiResource) bool {
+func apiResourceInventoryMatches(existing []*model.APIResource, discovered []*domain.ApiResource) bool {
 	if len(existing) != len(discovered) {
 		return false
 	}
 
-	byID := make(map[string]*ent.ApiResource, len(existing))
+	byID := make(map[string]*model.APIResource, len(existing))
 	for _, resource := range existing {
 		byID[resource.ID] = resource
 	}
@@ -128,47 +124,6 @@ func scanGinRoutes(ginEngine *gin.Engine) []*domain.ApiResource {
 	return resources
 }
 
-func bulkCreateApiResources(ctx context.Context, tx *ent.Tx, apiResources []*domain.ApiResource) (int, error) {
-	if len(apiResources) == 0 {
-		return 0, nil
-	}
-
-	now := time.Now()
-	createdCount := 0
-
-	for _, apiResource := range apiResources {
-		if apiResource.Method == "" {
-			slog.Warn("Skipping API resource with empty method", "path", apiResource.Path)
-			continue
-		}
-		if apiResource.Path == "" {
-			slog.Warn("Skipping API resource with empty path", "method", apiResource.Method)
-			continue
-		}
-
-		apiResource.ID = domain.GenerateApiResourceID(apiResource.Method, apiResource.Path)
-		apiResource.CreatedAt = now
-		apiResource.UpdatedAt = now
-
-		_, err := tx.ApiResource.Create().
-			SetID(apiResource.ID).
-			SetMethod(apiResource.Method).
-			SetPath(apiResource.Path).
-			SetHandler(apiResource.Handler).
-			SetModule(apiResource.Module).
-			SetIsPublic(apiResource.IsPublic).
-			SetCreatedAt(apiResource.CreatedAt).
-			SetUpdatedAt(apiResource.UpdatedAt).
-			Save(ctx)
-		if err != nil {
-			return 0, fmt.Errorf("failed to create API resource %s (method: %s, path: %s): %w", apiResource.ID, apiResource.Method, apiResource.Path, err)
-		}
-		createdCount++
-	}
-
-	return createdCount, nil
-}
-
 func shouldSkipRoute(path string) bool {
 	allSkipPaths := constants.GetAPIPathsToSkip()
 
@@ -205,89 +160,4 @@ func isPublicEndpoint(path string) bool {
 	}
 
 	return false
-}
-
-type MenuApiResourceAssociation struct {
-	MenuID        string
-	ApiResourceID string
-}
-
-func getMenuApiResourceAssociations(ctx context.Context, client *ent.Client) ([]MenuApiResourceAssociation, error) {
-	var associations []MenuApiResourceAssociation
-
-	menus, err := client.Menu.Query().
-		WithAPIResources().
-		All(ctx)
-	if err != nil {
-		return nil, fmt.Errorf("failed to query menus with API resources: %w", err)
-	}
-
-	for _, menu := range menus {
-		for _, apiResource := range menu.Edges.APIResources {
-			associations = append(associations, MenuApiResourceAssociation{
-				MenuID:        menu.ID,
-				ApiResourceID: apiResource.ID,
-			})
-		}
-	}
-
-	return associations, nil
-}
-
-func restoreMenuApiResourceAssociations(ctx context.Context, tx *ent.Tx, associations []MenuApiResourceAssociation) (int, error) {
-	if len(associations) == 0 {
-		return 0, nil
-	}
-
-	menuIDs, err := tx.Menu.Query().Select(menu.FieldID).Strings(ctx)
-	if err != nil {
-		return 0, fmt.Errorf("read existing menu IDs: %w", err)
-	}
-	existingMenus := make(map[string]struct{}, len(menuIDs))
-	for _, id := range menuIDs {
-		existingMenus[id] = struct{}{}
-	}
-
-	apiResourceIDs, err := tx.ApiResource.Query().Select(apiresource.FieldID).Strings(ctx)
-	if err != nil {
-		return 0, fmt.Errorf("read existing API resource IDs: %w", err)
-	}
-	existingApiResources := make(map[string]struct{}, len(apiResourceIDs))
-	for _, id := range apiResourceIDs {
-		existingApiResources[id] = struct{}{}
-	}
-
-	menuAssociations := make(map[string][]string)
-	for _, assoc := range associations {
-		menuAssociations[assoc.MenuID] = append(menuAssociations[assoc.MenuID], assoc.ApiResourceID)
-	}
-
-	restoredCount := 0
-	for menuID, apiResourceIDs := range menuAssociations {
-		if _, exists := existingMenus[menuID]; !exists {
-			slog.Warn("Menu no longer exists, skipping association restore", "menu_id", menuID)
-			continue
-		}
-
-		validApiResourceIDs := make([]string, 0, len(apiResourceIDs))
-		for _, apiResourceID := range apiResourceIDs {
-			if _, exists := existingApiResources[apiResourceID]; exists {
-				validApiResourceIDs = append(validApiResourceIDs, apiResourceID)
-			} else {
-				slog.Warn("API resource no longer exists, skipping", "api_resource_id", apiResourceID)
-			}
-		}
-		if len(validApiResourceIDs) == 0 {
-			continue
-		}
-
-		if _, err := tx.Menu.UpdateOneID(menuID).
-			AddAPIResourceIDs(validApiResourceIDs...).
-			Save(ctx); err != nil {
-			return 0, fmt.Errorf("restore API resource associations for menu %s: %w", menuID, err)
-		}
-		restoredCount += len(validApiResourceIDs)
-	}
-
-	return restoredCount, nil
 }

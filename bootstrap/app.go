@@ -4,9 +4,15 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"time"
+
+	cacher "github.com/ahaodev/go-cache"
+	"github.com/ahaodev/go-storage"
+	"github.com/gin-gonic/gin"
+	"gorm.io/gorm"
+
 	"shadmin/api/middleware"
 	"shadmin/domain"
-	"shadmin/ent"
 	"shadmin/internal/auth"
 	captchapkg "shadmin/internal/captcha"
 	"shadmin/internal/casbin"
@@ -15,17 +21,11 @@ import (
 	"shadmin/internal/tokenservice"
 	"shadmin/pkg"
 	"shadmin/repository"
-	"time"
-
-	cacher "github.com/ahaodev/go-cache"
-	"github.com/ahaodev/go-storage"
-
-	"github.com/gin-gonic/gin"
 )
 
 type Application struct {
 	Env               *conf.Env
-	DB                *ent.Client
+	DB                *gorm.DB
 	Cacher            cacher.Cacher
 	ApiEngine         *gin.Engine
 	FileStorage       storage.Store
@@ -51,7 +51,7 @@ func App() (*Application, error) {
 	}
 	app := &Application{Env: env}
 
-	app.DB, err = NewEntDatabase(app.Env)
+	app.DB, err = NewDatabase(app.Env)
 	if err != nil {
 		return nil, fmt.Errorf("init database: %w", err)
 	}
@@ -137,6 +137,7 @@ func App() (*Application, error) {
 	app.Usecases = newUsecases(app)
 	return app, nil
 }
+
 func (app *Application) CloseDBConnection() {
 	if app.CasbinScheduler != nil {
 		app.CasbinScheduler.Stop()
@@ -146,85 +147,5 @@ func (app *Application) CloseDBConnection() {
 		_ = app.Cacher.Close(context.Background())
 	}
 
-	CloseEntConnection(app.DB)
-}
-
-// registerAuthorizationGenerationHook 仅在事务提交后触发同步，避免构建未提交的快照。
-func (app *Application) registerAuthorizationGenerationHook() {
-	if app.CasbinScheduler == nil {
-		return
-	}
-
-	app.DB.AuthzState.Use(func(next ent.Mutator) ent.Mutator {
-		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
-			mutation, ok := m.(*ent.AuthzStateMutation)
-			if !ok || !authzGenerationChanged(mutation) {
-				return next.Mutate(ctx, m)
-			}
-
-			v, err := next.Mutate(ctx, m)
-			if err != nil {
-				return nil, err
-			}
-			afterCommit(m, app.CasbinScheduler.TriggerSync)
-			return v, nil
-		})
-	})
-}
-
-func authzGenerationChanged(mutation *ent.AuthzStateMutation) bool {
-	if _, ok := mutation.Generation(); ok {
-		return true
-	}
-	_, ok := mutation.AddedGeneration()
-	return ok
-}
-
-// registerUserStatusCacheHook 在 User 变更提交后失效状态缓存。
-func (app *Application) registerUserStatusCacheHook() {
-	cache := app.UserStatusCache
-	app.DB.Use(func(next ent.Mutator) ent.Mutator {
-		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
-			if m.Type() != ent.TypeUser {
-				return next.Mutate(ctx, m)
-			}
-
-			ids := userIDsForCacheInvalidation(ctx, m)
-
-			v, err := next.Mutate(ctx, m)
-			if err != nil {
-				return nil, err
-			}
-			if len(ids) == 0 {
-				return v, nil
-			}
-
-			invalidate := func() {
-				for _, id := range ids {
-					cache.Invalidate(id)
-				}
-			}
-
-			afterCommit(m, invalidate)
-
-			return v, nil
-		})
-	})
-}
-
-func userIDsForCacheInvalidation(ctx context.Context, m ent.Mutation) []string {
-	um, ok := m.(*ent.UserMutation)
-	if !ok {
-		return nil
-	}
-	if um.Op().Is(ent.OpCreate) {
-		return nil
-	}
-
-	ids, err := mutationIDs(ctx, um)
-	if err != nil {
-		slog.Warn("Failed to resolve user IDs for status cache invalidation", "error", err)
-		return nil
-	}
-	return ids
+	CloseDatabase(app.DB)
 }

@@ -6,7 +6,6 @@ import (
 	"testing"
 
 	"shadmin/domain"
-	"shadmin/ent"
 )
 
 func newSiblingFixture(t *testing.T) (domain.DepartmentRepository, context.Context, *domain.Department, *domain.Department) {
@@ -51,7 +50,7 @@ func TestDepartmentRepositoryPreservesForeignKeyError(t *testing.T) {
 	repo := NewDepartmentRepository(newAuthorizationStateTestClient(t))
 	missing := "missing-parent"
 
-	if err := repo.Create(ctx, &domain.Department{Name: "orphan", Status: domain.StatusActive, ParentID: &missing}); !ent.IsConstraintError(err) || errors.Is(err, domain.ErrDepartmentNameExists) {
+	if err := repo.Create(ctx, &domain.Department{Name: "orphan", Status: domain.StatusActive, ParentID: &missing}); !isForeignKeyError(err) || errors.Is(err, domain.ErrDepartmentNameExists) {
 		t.Fatalf("create with missing parent = %v; want original constraint error", err)
 	}
 
@@ -60,7 +59,7 @@ func TestDepartmentRepositoryPreservesForeignKeyError(t *testing.T) {
 		t.Fatal(err)
 	}
 	root.ParentID = &missing
-	if err := repo.Update(ctx, root); !ent.IsConstraintError(err) || errors.Is(err, domain.ErrDepartmentNameExists) {
+	if err := repo.Update(ctx, root); !isForeignKeyError(err) || errors.Is(err, domain.ErrDepartmentNameExists) {
 		t.Fatalf("update with missing parent = %v; want original constraint error", err)
 	}
 }

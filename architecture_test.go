@@ -39,11 +39,11 @@ func TestArchitectureBoundaries(t *testing.T) {
 					forbidden = strings.Contains(strings.Split(imp, "/")[0], ".") || strings.HasPrefix(imp, "shadmin/")
 				case "usecase":
 					forbidden = strings.HasPrefix(imp, "shadmin/") && imp != "shadmin/domain"
-					forbidden = forbidden || imp == "net/http" || strings.HasPrefix(imp, "github.com/gin-gonic/") || strings.HasPrefix(imp, "entgo.io/")
+					forbidden = forbidden || imp == "net/http" || strings.HasPrefix(imp, "github.com/gin-gonic/") || strings.HasPrefix(imp, "gorm.io/")
 				case "repository":
 					forbidden = strings.HasPrefix(imp, "shadmin/api") || strings.HasPrefix(imp, "shadmin/bootstrap") || strings.HasPrefix(imp, "shadmin/usecase") || strings.HasPrefix(imp, "github.com/gin-gonic/")
 				case "api/route":
-					forbidden = strings.HasPrefix(imp, "shadmin/ent") || strings.HasPrefix(imp, "shadmin/repository")
+					forbidden = strings.HasPrefix(imp, "gorm.io/") || strings.HasPrefix(imp, "shadmin/internal/model") || strings.HasPrefix(imp, "shadmin/internal/database") || strings.HasPrefix(imp, "shadmin/repository")
 				}
 				if forbidden {
 					t.Errorf("%s imports forbidden dependency %s", path, imp)

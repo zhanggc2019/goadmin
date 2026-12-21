@@ -3,40 +3,41 @@ package repository
 import (
 	"context"
 	"fmt"
+
+	"gorm.io/gorm"
+
 	"shadmin/domain"
-	"shadmin/ent"
-	"shadmin/ent/role"
-	"time"
+	"shadmin/internal/model"
 )
 
-type entRoleRepository struct {
-	client *ent.Client
+type roleRepository struct {
+	client *gorm.DB
 }
 
-func NewRoleRepository(client *ent.Client) domain.RoleRepository {
-	return &entRoleRepository{
+func NewRoleRepository(client *gorm.DB) domain.RoleRepository {
+	return &roleRepository{
 		client: client,
 	}
 }
 
-func (rr *entRoleRepository) convertEntRoleToDomain(entRole *ent.Role) *domain.Role {
-	if entRole == nil {
+func (rr *roleRepository) convertRoleToDomain(role *model.Role) *domain.Role {
+	if role == nil {
 		return nil
 	}
 
 	domainRole := &domain.Role{
-		ID:        entRole.ID,
-		Name:      entRole.Name,
-		IsSystem:  entRole.IsSystem,
-		Sequence:  entRole.Sequence,
-		Status:    entRole.Status,
-		CreatedAt: entRole.CreatedAt,
-		UpdatedAt: entRole.UpdatedAt,
+		ID:        role.ID,
+		Name:      role.Name,
+		IsSystem:  role.IsSystem,
+		Sequence:  role.Sequence,
+		Status:    role.Status,
+		CreatedAt: role.CreatedAt,
+		UpdatedAt: role.UpdatedAt,
 	}
 
-	if entRole.Edges.Menus != nil {
-		menuIDs := make([]string, len(entRole.Edges.Menus))
-		for i, menu := range entRole.Edges.Menus {
+	if role.Menus != nil {
+		menuIDs := make([]string, len(role.Menus))
+		for i, menu := range role.Menus {
 			menuIDs[i] = menu.ID
 		}
 		domainRole.MenuIDs = menuIDs
@@ -45,153 +46,97 @@ func (rr *entRoleRepository) convertEntRoleToDomain(entRole *ent.Role) *domain.R
 	return domainRole
 }
 
-func (rr *entRoleRepository) Create(ctx context.Context, role *domain.Role) error {
-	now := time.Now()
-	role.CreatedAt = now
-	role.UpdatedAt = now
-
-	var created *ent.Role
-	err := WithAuthorizationTx(ctx, rr.client, func(txCtx context.Context, tx *ent.Tx) error {
-		var err error
-		created, err = tx.Role.Create().
-			SetName(role.Name).
-			SetSequence(role.Sequence).
-			SetStatus(role.Status).
-			AddMenuIDs(role.MenuIDs...).
-			SetCreatedAt(role.CreatedAt).
-			SetUpdatedAt(role.UpdatedAt).
-			Save(txCtx)
-		return err
+func (rr *roleRepository) Create(ctx context.Context, role *domain.Role) error {
+	row := model.Role{Name: role.Name, Sequence: role.Sequence, Status: role.Status}
+	err := WithAuthorizationTx(ctx, rr.client, func(_ context.Context, tx *gorm.DB) error {
+		if err := tx.Create(&row).Error; err != nil {
+			return err
+		}
+		return setRoleMenus(tx, row.ID, role.MenuIDs)
 	})
-	if err != nil {
-		return fmt.Errorf("failed to create role: %w", err)
+	if isUniqueConstraintOn(err, "roles.name", "role_name") {
+		return domain.ErrRoleNameExists
 	}
-
-	role.ID = created.ID
+	if err != nil {
+		return err
+	}
+	role.ID, role.CreatedAt, role.UpdatedAt = row.ID, row.CreatedAt, row.UpdatedAt
 	return nil
 }
 
-func (rr *entRoleRepository) Fetch(ctx context.Context) ([]*domain.Role, error) {
-	entRoles, err := clientFromContext(ctx, rr.client).Role.Query().
-		WithMenus().
-		Order(ent.Asc(role.FieldSequence)).
-		All(ctx)
-	if err != nil {
-		return nil, fmt.Errorf("failed to fetch roles: %w", err)
-	}
-
-	roles := make([]*domain.Role, len(entRoles))
-	for i, entRole := range entRoles {
-		roles[i] = rr.convertEntRoleToDomain(entRole)
-	}
-
-	return roles, nil
+func (rr *roleRepository) roles(ctx context.Context) *gorm.DB {
+	return clientFromContext(ctx, rr.client).Preload("Menus")
 }
 
-func (rr *entRoleRepository) GetByID(ctx context.Context, id string) (*domain.Role, error) {
-	entRole, err := clientFromContext(ctx, rr.client).Role.Query().
-		Where(role.ID(id)).
-		WithMenus().
-		Only(ctx)
-	if err != nil {
-		if ent.IsNotFound(err) {
+func (rr *roleRepository) list(q *gorm.DB) ([]*domain.Role, error) {
+	var rows []*model.Role
+	if err := q.Order("sequence").Order("id").Find(&rows).Error; err != nil {
+		return nil, err
+	}
+	return mapSlice(rows, rr.convertRoleToDomain), nil
+}
+
+func (rr *roleRepository) Fetch(ctx context.Context) ([]*domain.Role, error) {
+	return rr.list(rr.roles(ctx))
+}
+
+func (rr *roleRepository) get(q *gorm.DB) (*domain.Role, error) {
+	var row model.Role
+	if err := q.Take(&row).Error; err != nil {
+		if notFound(err) {
 			return nil, domain.ErrRoleNotFound
 		}
-		return nil, fmt.Errorf("failed to get role by ID: %w", err)
+		return nil, err
 	}
-
-	return rr.convertEntRoleToDomain(entRole), nil
+	return rr.convertRoleToDomain(&row), nil
 }
 
-func (rr *entRoleRepository) GetByName(ctx context.Context, name string) (*domain.Role, error) {
-	entRole, err := clientFromContext(ctx, rr.client).Role.Query().
-		Where(role.Name(name)).
-		WithMenus().
-		Only(ctx)
-	if err != nil {
-		if ent.IsNotFound(err) {
-			return nil, domain.ErrRoleNotFound
-		}
-		return nil, fmt.Errorf("failed to get role by name: %w", err)
-	}
-	return rr.convertEntRoleToDomain(entRole), nil
+func (rr *roleRepository) GetByID(ctx context.Context, id string) (*domain.Role, error) {
+	return rr.get(rr.roles(ctx).Where("id = ?", id))
 }
 
-func (rr *entRoleRepository) GetByIDs(ctx context.Context, ids []string) ([]*domain.Role, error) {
+func (rr *roleRepository) GetByName(ctx context.Context, name string) (*domain.Role, error) {
+	return rr.get(rr.roles(ctx).Where("name = ?", name))
+}
+
+func (rr *roleRepository) GetByIDs(ctx context.Context, ids []string) ([]*domain.Role, error) {
 	if len(ids) == 0 {
 		return nil, nil
 	}
-
-	entRoles, err := clientFromContext(ctx, rr.client).Role.Query().
-		Where(role.IDIn(ids...)).
-		WithMenus().
-		All(ctx)
-	if err != nil {
-		return nil, fmt.Errorf("failed to get roles by IDs: %w", err)
-	}
-
-	roles := make([]*domain.Role, len(entRoles))
-	for i, entRole := range entRoles {
-		roles[i] = rr.convertEntRoleToDomain(entRole)
-	}
-	return roles, nil
+	return rr.list(rr.roles(ctx).Where("id IN ?", ids))
 }
 
-func (rr *entRoleRepository) ExistsByName(ctx context.Context, name string) (bool, error) {
-	exists, err := clientFromContext(ctx, rr.client).Role.Query().
-		Where(role.Name(name)).
-		Exist(ctx)
-	if err != nil {
-		return false, fmt.Errorf("failed to check role name: %w", err)
-	}
-
-	return exists, nil
+func (rr *roleRepository) ExistsByName(ctx context.Context, name string) (bool, error) {
+	return exists(clientFromContext(ctx, rr.client).Model(&model.Role{}).Where("name = ?", name))
 }
 
-// IsSystem 由 Ent Immutable 约束保护。
-func (rr *entRoleRepository) Update(ctx context.Context, role *domain.Role) error {
-	role.UpdatedAt = time.Now()
-
-	err := WithAuthorizationTx(ctx, rr.client, func(txCtx context.Context, tx *ent.Tx) error {
-		_, err := tx.Role.UpdateOneID(role.ID).
-			SetName(role.Name).
-			SetSequence(role.Sequence).
-			SetStatus(role.Status).
-			SetUpdatedAt(role.UpdatedAt).
-			ClearMenus().
-			AddMenuIDs(role.MenuIDs...).
-			Save(txCtx)
-		return err
+func (rr *roleRepository) Update(ctx context.Context, role *domain.Role) error {
+	row := model.Role{ID: role.ID}
+	err := WithAuthorizationTx(ctx, rr.client, func(_ context.Context, tx *gorm.DB) error {
+		result := tx.Model(&row).Where("id = ?", role.ID).Updates(map[string]any{"name": role.Name, "sequence": role.Sequence, "status": role.Status})
+		if err := affected(result, domain.ErrRoleNotFound); err != nil {
+			return err
+		}
+		return setRoleMenus(tx, role.ID, role.MenuIDs)
 	})
-	if err != nil {
-		if isUniqueConstraintOn(err, "roles.name", "role_name") {
-			return domain.ErrRoleNameExists
-		}
-		return fmt.Errorf("failed to update role: %w", err)
+	if isUniqueConstraintOn(err, "roles.name", "role_name") {
+		return domain.ErrRoleNameExists
 	}
-	return nil
+	if err == nil {
+		role.UpdatedAt = row.UpdatedAt
+	}
+	return err
 }
 
-func (rr *entRoleRepository) DeleteIfUnused(ctx context.Context, id, name string) error {
-	return WithAuthorizationTx(ctx, rr.client, func(txCtx context.Context, tx *ent.Tx) error {
-		userCount, err := tx.Role.
-			Query().
-			Where(role.IDEQ(id)).
-			QueryUsers().
-			Count(txCtx)
-		if err != nil {
-			return fmt.Errorf("failed to check role usage: %w", err)
+func (rr *roleRepository) DeleteIfUnused(ctx context.Context, id, name string) error {
+	return WithAuthorizationTx(ctx, rr.client, func(_ context.Context, tx *gorm.DB) error {
+		var n int64
+		if err := tx.Model(&model.UserRole{}).Where("role_id = ?", id).Count(&n).Error; err != nil {
+			return err
 		}
-		if userCount > 0 {
-			return fmt.Errorf("%w: role %s still assigned to %d users", domain.ErrRoleInUse, name, userCount)
+		if n > 0 {
+			return fmt.Errorf("%w: role %s still assigned to %d users", domain.ErrRoleInUse, name, n)
 		}
-
-		if err := tx.Role.DeleteOneID(id).Exec(txCtx); err != nil {
-			if ent.IsNotFound(err) {
-				return domain.ErrRoleNotFound
-			}
-			return fmt.Errorf("failed to delete role: %w", err)
-		}
-		return nil
+		return affected(tx.Delete(&model.Role{}, "id = ?", id), domain.ErrRoleNotFound)
 	})
 }

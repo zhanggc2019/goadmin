@@ -6,9 +6,10 @@ import (
 	"strings"
 	"testing"
 
-	"shadmin/ent"
+	"gorm.io/gorm"
+
 	"shadmin/internal/conf"
-	"shadmin/internal/entdb"
+	"shadmin/internal/database"
 )
 
 func TestAdditiveMigrationPreservesLegacyData(t *testing.T) {
@@ -17,7 +18,7 @@ func TestAdditiveMigrationPreservesLegacyData(t *testing.T) {
 	if err := MigrateDatabase(env); err != nil {
 		t.Fatal(err)
 	}
-	db, err := entdb.OpenSQLiteDB("./.database/data.db")
+	db, err := database.OpenSQLiteDB("./.database/data.db")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -31,11 +32,11 @@ func TestAdditiveMigrationPreservesLegacyData(t *testing.T) {
 		t.Fatal(err)
 	}
 	env.DBAutoMigrate = true
-	client, err := NewEntDatabase(env)
+	client, err := NewDatabase(env)
 	if err != nil {
 		t.Fatal(err)
 	}
-	client.Close()
+	database.Close(client)
 	var value string
 	if err := db.QueryRow("SELECT legacy_data FROM users WHERE id='legacy'").Scan(&value); err != nil || value != "keep" {
 		t.Fatalf("legacy data = %q, %v", value, err)
@@ -64,12 +65,12 @@ func TestStartupAutoMigrate(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			client, err := NewEntDatabase(env)
+			client, err := NewDatabase(env)
 			if client != nil {
-				client.Close()
+				database.Close(client)
 			}
 			if (err == nil) != test.wantSchema {
-				t.Fatalf("NewEntDatabase error = %v, want schema = %t", err, test.wantSchema)
+				t.Fatalf("NewDatabase error = %v, want schema = %t", err, test.wantSchema)
 			}
 		})
 	}
@@ -82,7 +83,7 @@ func TestDatabaseConnectionLogsExcludeCredentials(t *testing.T) {
 	defer slog.SetDefault(previous)
 	for _, test := range []struct {
 		name    string
-		connect func(*conf.Env) (*ent.Client, error)
+		connect func(*conf.Env) (*gorm.DB, error)
 		dsn     string
 	}{
 		{"mysql", connectMySQL, "user:private-password@tcp(localhost:3306)/shadmin"},
@@ -91,7 +92,7 @@ func TestDatabaseConnectionLogsExcludeCredentials(t *testing.T) {
 	} {
 		client, err := test.connect(&conf.Env{DBDSN: test.dsn})
 		if client != nil {
-			client.Close()
+			database.Close(client)
 		}
 		if err != nil && strings.Contains(err.Error(), "private-password") {
 			t.Fatalf("%s error exposed credentials", test.name)

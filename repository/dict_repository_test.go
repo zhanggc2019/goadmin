@@ -5,8 +5,10 @@ import (
 	"errors"
 	"testing"
 
+	"gorm.io/gorm"
+
 	"shadmin/domain"
-	"shadmin/ent"
+	"shadmin/internal/model"
 )
 
 func createDictTypeForTest(t *testing.T, repo domain.DictRepository, code string) *domain.DictType {
@@ -19,16 +21,16 @@ func createDictTypeForTest(t *testing.T, repo domain.DictRepository, code string
 }
 
 func TestDictRepositoryMapsWriteTimeConflicts(t *testing.T) {
-	for _, operation := range []ent.Op{ent.OpCreate, ent.OpUpdateOne} {
+	for _, operation := range []string{"create", "update"} {
 		for _, field := range []string{"label", "value"} {
-			t.Run(operation.String()+"/"+field, func(t *testing.T) {
+			t.Run(operation+"/"+field, func(t *testing.T) {
 				client := newAuthorizationStateTestClient(t)
 				repo := NewDictRepository(client)
 				ctx := context.Background()
 				dictType := createDictTypeForTest(t, repo, "write_conflict")
 				item := &domain.DictItem{TypeID: dictType.ID, Label: "new-label", Value: "new-value", Status: domain.StatusActive}
-				initialCount := 0
-				if operation == ent.OpUpdateOne {
+				var initialCount int64
+				if operation == "update" {
 					item.Label, item.Value = "old-label", "old-value"
 					if err := repo.CreateItem(ctx, item); err != nil {
 						t.Fatal(err)
@@ -37,28 +39,31 @@ func TestDictRepositoryMapsWriteTimeConflicts(t *testing.T) {
 				}
 
 				inserted := false
-				client.DictItem.Use(func(next ent.Mutator) ent.Mutator {
-					return ent.MutateFunc(func(ctx context.Context, mutation ent.Mutation) (ent.Value, error) {
-						if !inserted && mutation.Op() == operation {
-							inserted = true
-							label, value := "other-label", "other-value"
-							if field == "label" {
-								label = "new-label"
-							} else {
-								value = "new-value"
-							}
-							// Inject a collision after prechecks, immediately before the write.
-							if err := ent.TxFromContext(ctx).DictItem.Create().SetTypeID(dictType.ID).
-								SetLabel(label).SetValue(value).Exec(ctx); err != nil {
-								return nil, err
-							}
-						}
-						return next.Mutate(ctx, mutation)
-					})
-				})
+				inject := func(tx *gorm.DB) {
+					if inserted || tx.Statement.Table != "dict_items" {
+						return
+					}
+					inserted = true
+					label, value := "other-label", "other-value"
+					if field == "label" {
+						label = "new-label"
+					} else {
+						value = "new-value"
+					}
+					// Inject a collision immediately before the write in the same transaction.
+					failure := tx.Session(&gorm.Session{NewDB: true}).Create(&model.DictItem{TypeID: dictType.ID, Label: label, Value: value}).Error
+					if failure != nil {
+						tx.AddError(failure)
+					}
+				}
+				if operation == "create" {
+					client.Callback().Create().Before("gorm:create").Register("test:conflict", inject)
+				} else {
+					client.Callback().Update().Before("gorm:update").Register("test:conflict", inject)
+				}
 
 				var err error
-				if operation == ent.OpCreate {
+				if operation == "create" {
 					err = repo.CreateItem(ctx, item)
 				} else {
 					label, value := "new-label", "new-value"
@@ -71,7 +76,8 @@ func TestDictRepositoryMapsWriteTimeConflicts(t *testing.T) {
 				if !inserted || !errors.Is(err, wantErr) {
 					t.Fatalf("write error = %v, injected = %v; want %v", err, inserted, wantErr)
 				}
-				if count, err := client.DictItem.Query().Count(ctx); err != nil || count != initialCount {
+				var count int64
+				if err := client.Model(&model.DictItem{}).Count(&count).Error; err != nil || count != initialCount {
 					t.Fatalf("items after rollback = %d, err = %v; want %d", count, err, initialCount)
 				}
 			})
